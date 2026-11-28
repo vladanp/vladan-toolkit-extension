@@ -9,22 +9,36 @@ describe('answerCookieBannerRequest', () => {
       { feature: 'reject-cookie-banners', message: { type: 'init', url: 'https://example.com/' } },
       sender(0, 'https://example.com/'),
     );
-    const frame = await answerCookieBannerRequest(
+    const unrelatedFrame = await answerCookieBannerRequest(
       {
         feature: 'reject-cookie-banners',
         message: { type: 'init', url: 'https://cmp.example.net/' },
       },
       sender(3, 'https://cmp.example.net/'),
     );
-    if (top?.type !== 'initResp' || frame?.type !== 'initResp')
+    const cmpFrame = await answerCookieBannerRequest(
+      {
+        feature: 'reject-cookie-banners',
+        message: { type: 'init', url: 'https://cf.clym-widget.net/latest/' },
+      },
+      sender(4, 'https://cf.clym-widget.net/latest/'),
+    );
+    if (
+      top?.type !== 'initResp' ||
+      unrelatedFrame?.type !== 'initResp' ||
+      cmpFrame?.type !== 'initResp'
+    ) {
       throw new Error('expected initResp');
+    }
 
     expect(top.config).toMatchObject({ enabled: true, autoAction: 'optOut' });
     const topRules = top.rules.compact?.r.length ?? 0;
-    const frameRules = frame.rules.compact?.r.length ?? 0;
+    const unrelatedRules = unrelatedFrame.rules.compact?.r.length ?? 0;
+    const cmpFrameRules = cmpFrame.rules.compact?.r.length ?? 0;
     expect(topRules).toBeGreaterThan(100);
-    expect(frameRules).toBeGreaterThan(0);
-    expect(frameRules).toBeLessThan(topRules);
+    expect(unrelatedRules).toBeLessThan(topRules);
+    expect(cmpFrameRules).toBeGreaterThan(0);
+    expect(cmpFrameRules).toBeLessThan(topRules);
   });
 
   it('runs only bundled snippets, in the requesting frame', async () => {
