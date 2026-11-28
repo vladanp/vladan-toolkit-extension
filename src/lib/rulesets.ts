@@ -67,11 +67,6 @@ export function syncRulesets(rulesetFeatures: readonly Feature[]) {
   sync();
 }
 
-/** Convenience wrapper for syncing a single ruleset feature. */
-export function syncRuleset(feature: Feature) {
-  syncRulesets([feature]);
-}
-
 /** Starting id for the dynamic rules that exempt paused sites (dynamic rules have their own id space). */
 export const pausedSitesRuleId = 1;
 

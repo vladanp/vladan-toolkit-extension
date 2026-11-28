@@ -1,4 +1,4 @@
-# Keeps the GitHub Actions (pinned by SHA) up to date (weekly, one grouped PR).
+# Keeps GitHub Actions (pinned by SHA) and npm dependencies up to date (weekly, grouped PRs).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,3 +10,17 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: ci
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dependencies:
+        dependency-type: production
+      dev-dependencies:
+        dependency-type: development
+    commit-message:
+      prefix: fix
+      prefix-development: chore
+      include: scope

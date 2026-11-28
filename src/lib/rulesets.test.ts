@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { type Feature, featureEnabled, pausedSites } from './features';
-import { pausedSitesRuleId, syncPausedSites, syncRuleset, syncRulesets } from './rulesets';
+import { pausedSitesRuleId, syncPausedSites, syncRulesets } from './rulesets';
 
 const feature: Feature = {
   id: 'test-rules',
@@ -20,9 +20,9 @@ Object.assign(fakeBrowser, {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-describe('syncRuleset', () => {
+describe('syncRulesets', () => {
   it('enables the ruleset while the switch is on and follows it live', async () => {
-    syncRuleset(feature);
+    syncRulesets([feature]);
     await settle();
     expect(updateEnabledRulesets).toHaveBeenLastCalledWith({ enableRulesetIds: ['test-rules'] });
 
@@ -36,7 +36,7 @@ describe('syncRuleset', () => {
   });
 
   it('starts disabled for features that are off by default', async () => {
-    syncRuleset({ ...feature, enabledByDefault: false });
+    syncRulesets([{ ...feature, enabledByDefault: false }]);
     await settle();
     expect(updateEnabledRulesets).toHaveBeenLastCalledWith({ disableRulesetIds: ['test-rules'] });
   });
