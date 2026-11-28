@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.4.0...v0.4.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** update dependencies and tooling ([bc9f1d6](https://github.com/vladanp/vladan-toolkit-extension/commit/bc9f1d65f63ac9f11a568f0f54667adba097aabb))
+
 ## [0.4.0](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.3.0...v0.4.0) (2026-11-28)
 
 
