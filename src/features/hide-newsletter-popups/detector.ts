@@ -33,7 +33,7 @@ const recheckAfterMs = 800;
 /**
  * Hides signup popups: fixed overlays the user didn't open that ask for an email address or offer a
  * discount for signing up, and aren't a sign in or big form. Their dimmed backdrops go too, and
- * scrolling is unlocked. Returns a function that undoes everything.
+ * scrolling is unlocked while those popups are hidden. Returns a function that undoes everything.
  */
 export function startHidingNewsletterPopups(win: Window = window): () => void {
   const doc = win.document;
@@ -64,6 +64,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
     let overlay: Element | undefined;
     for (let node: Element | null = el; node && node !== doc.body; node = node.parentElement) {
       if (node === doc.documentElement) return undefined;
+      if (notPopups.has(node)) return undefined;
       let position = positions.get(node);
       if (position === undefined) {
         position = style(node).position;
@@ -117,12 +118,26 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
   const scrollLocked = () =>
     [doc.documentElement, doc.body].some((el) => style(el).overflowY === 'hidden');
 
+  const syncScrollUnlock = () => {
+    // Drop the unlock once every hidden overlay has been removed from the page.
+    let anyConnected = false;
+    for (const el of hidden) {
+      if (el.isConnected) {
+        anyConnected = true;
+        break;
+      }
+    }
+    if (!anyConnected) doc.documentElement.removeAttribute(unlockAttribute);
+  };
+
   /** Hides the overlay if it's a signup popup; returns false if it should be looked at again. */
   const check = (overlay: Element) => {
     if (hidden.has(overlay) || userOpened.has(overlay) || notPopups.has(overlay)) return true;
     if (!visible(overlay)) return false; // Maybe still sliding or fading in.
     if (win.performance.now() - lastInteraction < userOpenedWithinMs) {
       userOpened.add(overlay);
+      // Let a legitimate modal the user just opened lock page scrolling again.
+      doc.documentElement.removeAttribute(unlockAttribute);
       return true;
     }
     if (!isSmallForm(overlay) || !(asksForEmail(overlay) || offersSignup(overlay))) return true;
@@ -138,29 +153,38 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let recheckTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const scan = () => {
+  const scan = (full = false) => {
     if (!doc.body) return;
     const batch: Element[] = [];
     for (const el of changed) {
       if (batch.length >= maxTargetsPerScan) break;
-      batch.push(el);
+      if (el.isConnected) batch.push(el);
       changed.delete(el);
     }
     if (changed.size > 0) schedule(); // The rest next time.
-    const candidates = new Set<Element>([
-      ...doc.querySelectorAll(emailInputs),
-      ...doc.querySelectorAll(dialogs),
-      ...doc.body.children,
-      ...batch,
-    ]);
+    const candidates = new Set<Element>(batch);
+    if (full) {
+      for (const el of doc.querySelectorAll(emailInputs)) candidates.add(el);
+      for (const el of doc.querySelectorAll(dialogs)) candidates.add(el);
+      for (const el of doc.body.children) candidates.add(el);
+    } else {
+      // Only inspect mutated subtrees instead of re-querying the whole document every 250ms.
+      for (const el of batch) {
+        if (notPopups.has(el) || el.closest(`[${hiddenAttribute}]`)) continue;
+        for (const nested of el.querySelectorAll(`${emailInputs}, ${dialogs}`)) {
+          candidates.add(nested);
+        }
+      }
+    }
     const positions = new Map<Element, string>(); // Ancestors are shared: look each up once.
     const overlays = new Set<Element>();
     for (const el of candidates) {
-      if (el.closest(`[${hiddenAttribute}]`)) continue;
+      if (!el.isConnected || el.closest(`[${hiddenAttribute}]`)) continue;
       const overlay = overlayOf(el, positions);
       if (overlay) overlays.add(overlay);
     }
     const unsettled = [...overlays].filter((overlay) => overlay.isConnected && !check(overlay));
+    syncScrollUnlock();
     if (unsettled.length === 0) return;
     for (const overlay of unsettled) recheck.add(overlay);
     recheckTimer ??= setTimeout(() => {
@@ -168,6 +192,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
       const again = recheck;
       recheck = new Set();
       for (const overlay of again) if (overlay.isConnected) check(overlay);
+      syncScrollUnlock();
     }, recheckAfterMs);
   };
 
@@ -175,7 +200,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
   const schedule = () => {
     timer ??= setTimeout(() => {
       timer = undefined;
-      scan();
+      scan(false);
     }, 250);
   };
   const observer = new MutationObserver((records) => {
@@ -183,7 +208,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
       if (record.type === 'attributes') changed.add(record.target as Element);
       for (const node of record.addedNodes) if (node instanceof Element) changed.add(node);
     }
-    schedule();
+    if (changed.size > 0) schedule();
   });
   observer.observe(doc.documentElement, {
     subtree: true,
@@ -193,7 +218,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
   });
   win.addEventListener('pointerdown', onPointer, true);
   win.addEventListener('keydown', onKey, true);
-  scan();
+  scan(true);
 
   return () => {
     observer.disconnect();

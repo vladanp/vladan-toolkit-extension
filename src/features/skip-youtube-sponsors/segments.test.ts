@@ -49,6 +49,27 @@ describe('fetchSegments', () => {
     expect(await fetchSegments('dQw4w9WgXcQ', async () => json({}, 404))).toEqual([]);
     await expect(fetchSegments('dQw4w9WgXcQ', async () => json({}, 500))).rejects.toThrow('500');
   });
+
+  it('respects custom category selections and skips lookup when empty', async () => {
+    const fetchFn = vi.fn(async () =>
+      json([
+        {
+          videoID: 'dQw4w9WgXcQ',
+          segments: [
+            { segment: [10, 20], category: 'sponsor', actionType: 'skip' },
+            { segment: [50, 60], category: 'music_offtopic', actionType: 'skip' },
+          ],
+        },
+      ]),
+    );
+    expect(await fetchSegments('dQw4w9WgXcQ', fetchFn, [])).toEqual([]);
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    const segments = await fetchSegments('dQw4w9WgXcQ', fetchFn, ['music_offtopic']);
+    expect(segments).toEqual([
+      { start: 50, end: 60, category: 'music_offtopic', videoDuration: 0 },
+    ]);
+  });
 });
 
 describe('segmentToSkip', () => {

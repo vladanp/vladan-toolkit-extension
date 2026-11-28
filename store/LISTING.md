@@ -1,6 +1,6 @@
 # Chrome Web Store listing kit
 
-Everything to paste into the [developer dashboard](https://chrome.google.com/webstore/devconsole/6088a562-b69d-4e8a-bde9-8b9eb736f10a/ifcagkojnmahlcekjoemogpnjjpnemel/edit).
+Everything to paste into the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole).
 Images are in this folder; regenerate them with `pnpm store-assets`. Update this file when features change.
 
 ## Store listing tab
@@ -13,8 +13,8 @@ Vladan Toolkit removes distractions and tracking from the websites you use. Ever
 YouTube
 • Hide YouTube Shorts: Shorts shelves, Shorts in the home feed, subscriptions, search and the video sidebar, Shorts on channel pages, and the Shorts menu entries. Regular videos are left untouched.
 • Hide watched videos in Subscriptions: videos you've started or finished disappear from your Subscriptions feed.
-• Skip sponsors: skips sponsor segments, self promotion, subscribe reminders and intros, with an Undo button. Segment data comes from the SponsorBlock community project (sponsor.ajay.app, CC BY-NC-SA 4.0), looked up privately: only a short hash prefix of the video id is sent.
-• Show YouTube dislikes: shows the dislike count next to the dislike button, with estimates from the Return YouTube Dislike project (returnyoutubedislike.com), which receives the id of the video you open.
+• Skip sponsors: skips sponsor segments, self promotion, subscribe reminders and intros (customizable in settings), with an Undo button. Segment data comes from the SponsorBlock community project (sponsor.ajay.app, CC BY-NC-SA 4.0), looked up privately: only a short hash prefix of the video id is sent.
+• Show YouTube dislikes (off by default): shows the dislike count next to the dislike button, with estimates from the Return YouTube Dislike project (returnyoutubedislike.com), which receives the id of the video you open when enabled.
 • Default video quality: plays videos in the quality you pick (1080p unless you change it, or the best below it) instead of YouTube's automatic choice.
 • Original audio and title: plays videos with their original audio instead of a dubbed track, and shows the original title on the video page instead of a machine translation (looked up from YouTube itself).
 
@@ -40,20 +40,20 @@ All websites
 • Allow copy, paste and right-click: undoes sites' blocks on selecting and copying text, pasting into form fields and the right-click menu. Editors and apps' own menus keep working.
 • Dark pattern detector: outlines and fades countdown timers and "only 2 left!" or "12 people are viewing" messages on shopping sites, so they don't rush you.
 
-Privacy: the extension collects no data. It stores only your settings, synced with your Chrome profile. No analytics, no tracking, no remote code. Only the dislike counts need the id of the video you open; switch them off and that lookup stops.
+Privacy: the extension collects no data. It stores only your settings, synced with your Chrome profile. No analytics, no tracking, no remote code. Only the optional dislike counts (off by default) need the id of the video you open.
 
-Open source: https://github.com/vladanp/vladan-toolkit
+Open source: https://github.com/vladanp/vladan-toolkit-extension
 ```
 
-| Field            | Value                                            |
-| ---------------- | ------------------------------------------------ |
-| Category         | Functionality & UI                               |
-| Language         | English                                          |
-| Store icon       | comes from the package (128px)                   |
-| Screenshot       | `screenshot-1-toolkit.png` (1280x800)            |
-| Small promo tile | `promo-small-440x280.png`                        |
-| Homepage URL     | https://github.com/vladanp/vladan-toolkit        |
-| Support URL      | https://github.com/vladanp/vladan-toolkit/issues |
+| Field            | Value                                                      |
+| ---------------- | ---------------------------------------------------------- |
+| Category         | Functionality & UI                                         |
+| Language         | English                                                    |
+| Store icon       | comes from the package (128px)                             |
+| Screenshot       | `screenshot-1-toolkit.png` (1280x800)                      |
+| Small promo tile | `promo-small-440x280.png`                                  |
+| Homepage URL     | https://github.com/vladanp/vladan-toolkit-extension        |
+| Support URL      | https://github.com/vladanp/vladan-toolkit-extension/issues |
 
 ## Privacy tab
 
@@ -67,20 +67,20 @@ Cleans up the websites the user visits: removes distractions (YouTube Shorts, wa
 
 | Permission                            | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `storage`                             | `Saves the user's settings (each feature's on/off switch, the chosen video quality) in chrome.storage.sync. Nothing else is stored.`                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `storage`                             | `Saves the user's settings (each feature's on/off switch, the chosen video quality and SponsorBlock categories, and the list of paused sites) in chrome.storage.sync. Nothing else is stored.`                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `scripting`                           | `The cookie banner feature runs a few small functions bundled with the extension (from DuckDuckGo's open source autoconsent library) in the page, to reject a consent popup through the consent manager's own API when it can't be done by clicking. No remote or user provided code is run.`                                                                                                                                                                                                                                                                                                           |
-| `declarativeNetRequestWithHostAccess` | `Removes tracking parameters (utm_source, fbclid, ...) from web addresses before pages load, sends links to Google's AMP viewer and the AMP cache (google.com/amp/s/..., cdn.ampproject.org) to the page they show, and removes Reddit's machine translation parameter (tl=...). These use static rules bundled with the extension; a dynamic allow rule exempts sites the user paused.`                                                                                                                                                                                                                |
+| `declarativeNetRequestWithHostAccess` | `Removes tracking parameters (utm_source, fbclid, ...) from web addresses before pages load, sends links to Google's AMP viewer and the AMP cache (google.com/amp/s/..., cdn.ampproject.org) to the page they show, and removes Reddit's machine translation parameter (tl=...). These use static rules bundled with the extension; dynamic allow rules exempt sites the user paused.`                                                                                                                                                                                                                  |
 | Host permission (all websites)        | `Cookie banners, newsletter and chat popups, notification and sign in prompts, fake urgency messages, "Leave site?" prompts, copy and paste blocking, link redirect pages, AMP pages and link tracking parameters appear on any website, so those features need to run on all sites. Their scripts only hide or mark elements in the page, answer prompts, let the user copy and paste, or open a page's normal version or a link's real address; the extension does not collect or transmit page content. YouTube, Reddit and LinkedIn features run only on youtube.com, reddit.com and linkedin.com.` |
 
 **Remote code:** `No, I am not using remote code.`
 
-**Data usage:** tick **Web history** (the dislike counts send the id of the YouTube video being opened to
+**Data usage:** tick **Web history** (when the user enables dislike counts, it sends the id of the YouTube video being opened to
 Return YouTube Dislike) and none of the other data types, then tick all three certifications (not sold to
 third parties; not used for unrelated purposes; not used for creditworthiness/lending).
 (The SponsorBlock lookup sends only a 4-character hash prefix of a YouTube video id, which can't identify the
 video or the user. Both lookups are described in the privacy policy.)
 
-**Privacy policy URL:** `https://github.com/vladanp/vladan-toolkit/blob/main/PRIVACY.md`
+**Privacy policy URL:** `https://github.com/vladanp/vladan-toolkit-extension/blob/main/PRIVACY.md`
 
 ## Distribution tab
 

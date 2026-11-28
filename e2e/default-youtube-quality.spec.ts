@@ -53,8 +53,16 @@ test('a new pick applies to the playing video and the next ones, capped at what 
   await expect.poll(async () => (await qualityCalls(page)).at(-1)).toBe('large-large');
 });
 
-test('switched off, leaves the quality to YouTube', async ({ context, page, extensionId }) => {
+test('switched off, leaves the quality to YouTube and releases the lock live', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await openVideo(page);
+  await expect.poll(() => qualityCalls(page)).toContain('hd1080-hd1080');
   await setFeature(context, extensionId, 'Default video quality', false);
+  await expect.poll(async () => (await qualityCalls(page)).at(-1)).toBe('tiny-highres');
+
   await openVideo(page);
   await page.waitForTimeout(500); // The extension's script reads its settings asynchronously.
   expect(await qualityCalls(page)).toEqual([]);

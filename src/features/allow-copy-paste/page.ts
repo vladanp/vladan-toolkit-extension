@@ -8,8 +8,10 @@ const verdicts = new WeakMap<Event, () => boolean>();
 /**
  * While the feature is on, undoes the usual ways sites block copying, pasting, selecting text and the
  * right-click menu, and leaves editors and custom menus working:
- * - copy/cut: a cancel counts only if a handler puts its own data on the clipboard;
- * - paste: a cancel counts only if a handler reads the clipboard (to paste it itself);
+ * - copy/cut: a cancel counts only if a handler puts its own data on the clipboard (via
+ *   event.clipboardData or navigator.clipboard.write/writeText);
+ * - paste: a cancel counts only if a handler reads the clipboard (via event.clipboardData or
+ *   navigator.clipboard.read/readText);
  * - right-click, text selection: cancels by handlers of the whole page (window, document, <html>,
  *   <body>) don't count; handlers of specific elements (custom context menus) still work.
  * Covers preventDefault(), `returnValue = false` and `return false` from on… handlers. Must run
@@ -19,6 +21,34 @@ export function defuseCopyBlockers(win: Window, isOn: () => boolean) {
   const doc = win.document;
   const pageWide = (node: EventTarget | null) =>
     node === win || node === doc || node === doc.documentElement || node === doc.body;
+
+  // Tracks the active copy/cut or paste event's `used()` callback during synchronous dispatch, so
+  // modern handlers calling navigator.clipboard.writeText()/readText() keep their preventDefault().
+  let activeCopyUsed: (() => void) | undefined;
+  let activePasteUsed: (() => void) | undefined;
+
+  const clipboardTarget =
+    (win as Window & { Clipboard?: { prototype: object } }).Clipboard?.prototype ??
+    win.navigator?.clipboard;
+  if (clipboardTarget && !wrapped.has(clipboardTarget)) {
+    wrapped.add(clipboardTarget);
+    const wrapMethod = (name: 'write' | 'writeText' | 'read' | 'readText', notify: () => void) => {
+      const target = clipboardTarget as Record<string, unknown>;
+      const original = target[name];
+      if (typeof original !== 'function') return;
+      Object.defineProperty(clipboardTarget, name, {
+        configurable: true,
+        value: function (this: unknown, ...args: unknown[]) {
+          notify();
+          return (original as (this: unknown, ...a: unknown[]) => unknown).apply(this, args);
+        },
+      });
+    };
+    wrapMethod('write', () => activeCopyUsed?.());
+    wrapMethod('writeText', () => activeCopyUsed?.());
+    wrapMethod('read', () => activePasteUsed?.());
+    wrapMethod('readText', () => activePasteUsed?.());
+  }
 
   for (const type of types) {
     win.addEventListener(
@@ -35,6 +65,17 @@ export function defuseCopyBlockers(win: Window, isOn: () => boolean) {
           usesClipboard = true;
           if (held) cancel();
         };
+        if (type === 'copy' || type === 'cut') {
+          activeCopyUsed = used;
+          setTimeout(() => {
+            if (activeCopyUsed === used) activeCopyUsed = undefined;
+          }, 0);
+        } else if (type === 'paste') {
+          activePasteUsed = used;
+          setTimeout(() => {
+            if (activePasteUsed === used) activePasteUsed = undefined;
+          }, 0);
+        }
         const data = (event as ClipboardEvent).clipboardData;
         if (data) {
           const reading = type === 'paste';

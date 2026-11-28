@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { type Feature, featureEnabled, pausedSites } from './features';
-import { pausedSitesRuleId, syncPausedSites, syncRuleset } from './rulesets';
+import { pausedSitesRuleId, syncPausedSites, syncRuleset, syncRulesets } from './rulesets';
 
 const feature: Feature = {
   id: 'test-rules',
@@ -40,10 +40,22 @@ describe('syncRuleset', () => {
     await settle();
     expect(updateEnabledRulesets).toHaveBeenLastCalledWith({ disableRulesetIds: ['test-rules'] });
   });
+
+  it('batches multiple rulesets into a single updateEnabledRulesets call', async () => {
+    const second: Feature = { ...feature, id: 'second-rules', enabledByDefault: false };
+    updateEnabledRulesets.mockClear();
+    syncRulesets([feature, second]);
+    await settle();
+    expect(updateEnabledRulesets).toHaveBeenCalledTimes(1);
+    expect(updateEnabledRulesets).toHaveBeenLastCalledWith({
+      enableRulesetIds: ['test-rules'],
+      disableRulesetIds: ['second-rules'],
+    });
+  });
 });
 
 describe('syncPausedSites', () => {
-  it('lets requests to paused sites through, following the list live', async () => {
+  it('lets requests to exact paused hosts through, following the list live', async () => {
     syncPausedSites();
     await settle();
     expect(updateDynamicRules).toHaveBeenLastCalledWith({
@@ -61,7 +73,18 @@ describe('syncPausedSites', () => {
           priority: 100,
           action: { type: 'allow' },
           condition: {
-            requestDomains: ['news.example.com', 'shop.example.org'],
+            requestDomains: ['news.example.com'],
+            regexFilter: '^https?://news\\.example\\.com(?::\\d+)?(?:/|\\?|#|$)',
+            resourceTypes: ['main_frame', 'sub_frame'],
+          },
+        },
+        {
+          id: pausedSitesRuleId + 1,
+          priority: 100,
+          action: { type: 'allow' },
+          condition: {
+            requestDomains: ['shop.example.org'],
+            regexFilter: '^https?://shop\\.example\\.org(?::\\d+)?(?:/|\\?|#|$)',
             resourceTypes: ['main_frame', 'sub_frame'],
           },
         },

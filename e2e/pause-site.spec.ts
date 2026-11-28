@@ -44,6 +44,21 @@ test('the popup pauses every feature on the current site, live, and resumes them
 
   await expect(page.locator('#intercom')).toBeVisible(); // Content scripts, live.
   await expectExempt(serviceWorker, ['support.example.com']); // Network rules.
+  await expect
+    .poll(() =>
+      serviceWorker.evaluate(async () => {
+        const g = globalThis as unknown as {
+          chrome: {
+            tabs: { query(q: object): Promise<{ id?: number; url?: string }[]> };
+            action: { getBadgeText(d: { tabId: number }): Promise<string> };
+          };
+        };
+        const tabs = await g.chrome.tabs.query({});
+        const tab = tabs.find((t) => t.url?.startsWith('https://support.example.com/'));
+        return tab?.id !== undefined ? g.chrome.action.getBadgeText({ tabId: tab.id }) : '';
+      }),
+    )
+    .toBe('OFF');
   await page.goto(`${site}?utm_source=news`);
   expect(page.url()).toBe(`${site}?utm_source=news`);
 
@@ -54,13 +69,16 @@ test('the popup pauses every feature on the current site, live, and resumes them
   expect(page.url()).toBe(site);
 });
 
-test('other sites stay on', async ({ page, serviceWorker }) => {
+test('other sites and parent domains stay separate', async ({ page, serviceWorker }) => {
   await serviceWorker.evaluate(() =>
     (
       globalThis as unknown as { chrome: { storage: { sync: { set(v: object): Promise<void> } } } }
-    ).chrome.storage.sync.set({ pausedSites: ['other.example.com'] }),
+    ).chrome.storage.sync.set({ pausedSites: ['other.example.com', 'example.com'] }),
   );
-  await expectExempt(serviceWorker, ['other.example.com']);
+  await expectExempt(serviceWorker, ['other.example.com', 'example.com']);
   await page.goto(site);
   await expect(page.locator('#intercom')).toBeHidden();
+  // Pausing example.com must not exempt support.example.com from tracking param stripping.
+  await page.goto(`${site}?utm_source=news`);
+  expect(page.url()).toBe(site);
 });

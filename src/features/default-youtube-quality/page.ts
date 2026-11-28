@@ -34,15 +34,27 @@ interface Player extends HTMLElement {
 
 /**
  * Page world: puts the main player in the picked quality whenever a video loads, and when the pick
- * changes. Does nothing while the attribute is missing (feature off).
+ * changes. Skips ads, and releases the quality lock when switched off.
  */
 export function keepPickedQuality(doc: Document = document) {
+  let locked = false;
   const apply = (player: Player | null) => {
+    if (!player || player.classList.contains('ad-showing')) return;
     const preferred = doc.documentElement.getAttribute(qualityAttribute);
-    const available = player?.getAvailableQualityLevels?.();
-    if (!preferred || !available) return;
+    if (!preferred) {
+      if (locked) {
+        locked = false;
+        player.setPlaybackQualityRange?.('tiny', 'highres');
+      }
+      return;
+    }
+    const available = player.getAvailableQualityLevels?.();
+    if (!available) return;
     const quality = pickQuality(available, preferred);
-    if (quality) player?.setPlaybackQualityRange?.(quality, quality);
+    if (quality) {
+      locked = true;
+      player.setPlaybackQualityRange?.(quality, quality);
+    }
   };
   // Every video (also after in page navigation) loads into the same <video>. Media events don't bubble.
   doc.addEventListener(
@@ -52,7 +64,7 @@ export function keepPickedQuality(doc: Document = document) {
     },
     true,
   );
-  // A new pick (or the switch turned on) also applies to the video that is already playing.
+  // A new pick (or the switch turned on/off) also applies to the video that is already playing.
   new MutationObserver(() => apply(doc.querySelector('#movie_player'))).observe(
     doc.documentElement,
     { attributeFilter: [qualityAttribute] },

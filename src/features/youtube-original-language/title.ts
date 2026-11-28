@@ -16,14 +16,17 @@ export async function fetchOriginalTitle(videoId: string): Promise<string> {
   return title;
 }
 
-const titleSelector = 'ytd-watch-metadata h1';
+const metadataSelector = 'ytd-watch-metadata';
+const titleSelector = `${metadataSelector} h1`;
 const titleAttribute = 'data-vladan-toolkit-original-title';
 
 /** Shows the watched video's original title in place of YouTube's translation. Returns a function that stops. */
 export function startShowingOriginalTitles(doc: Document = document): () => void {
   const removeStyle = injectStyle(css, youtubeOriginalLanguage.id, doc);
-  const titles = new Map<string, string>(); // Video id → original title, once it has arrived.
+  const titles = new Map<string, string>(); // Video id to original title, once it has arrived.
   let stopped = false;
+  let appliedDocTitle: string | undefined;
+  let youtubeDocTitle: string | undefined;
 
   // (Fails for videos that can't be embedded: their title then stays as YouTube shows it.)
   const lookUp = videoLookups('original title', fetchOriginalTitle, (videoId, title) => {
@@ -31,8 +34,29 @@ export function startShowingOriginalTitles(doc: Document = document): () => void
     if (!stopped) render();
   });
 
-  // YouTube rerenders the title and swaps videos without loading a new page: check on every change.
+  let watchedMetadata: Element | null = null;
+  let watchingDocument = false;
+
+  const attachObserver = () => {
+    const metadata = doc.querySelector(metadataSelector);
+    if (metadata && metadata === watchedMetadata && !watchingDocument) return;
+    observer.disconnect();
+    watchedMetadata = metadata;
+    if (doc.head)
+      observer.observe(doc.head, { childList: true, subtree: true, characterData: true });
+    if (metadata) {
+      watchingDocument = false;
+      observer.observe(metadata, { childList: true, subtree: true });
+    } else if (doc.documentElement) {
+      watchingDocument = true;
+      observer.observe(doc.documentElement, { childList: true, subtree: true });
+    }
+  };
+
+  // YouTube rerenders the title and swaps videos without loading a new page.
   const render = () => {
+    if (watchedMetadata && !watchedMetadata.isConnected) watchedMetadata = null;
+    attachObserver();
     const videoId = watchPageVideoId(doc.location.href);
     lookUp(videoId);
     const title = videoId && titles.get(videoId);
@@ -49,24 +73,43 @@ export function startShowingOriginalTitles(doc: Document = document): () => void
       }
       if (original.textContent !== title) original.textContent = title;
     }
+    if (title) {
+      const desired = `${title} - YouTube`;
+      if (doc.title !== desired) {
+        if (doc.title !== appliedDocTitle) youtubeDocTitle = doc.title;
+        appliedDocTitle = desired;
+        doc.title = desired;
+      }
+    } else if (appliedDocTitle && doc.title === appliedDocTitle && youtubeDocTitle !== undefined) {
+      doc.title = youtubeDocTitle;
+      appliedDocTitle = undefined;
+    }
   };
 
   let pending = false;
-  const observer = new MutationObserver(() => {
-    if (pending) return;
+  const schedule = () => {
+    if (pending || stopped) return;
     pending = true;
     requestAnimationFrame(() => {
       pending = false;
       if (!stopped) render();
     });
-  });
-  observer.observe(doc, { childList: true, subtree: true });
+  };
+  const observer = new MutationObserver(schedule);
+  const win = doc.defaultView;
+  win?.addEventListener('yt-navigate-finish', schedule);
+  win?.addEventListener('popstate', schedule);
   render();
 
   return () => {
     stopped = true;
     observer.disconnect();
+    win?.removeEventListener('yt-navigate-finish', schedule);
+    win?.removeEventListener('popstate', schedule);
     for (const original of doc.querySelectorAll(`[${titleAttribute}]`)) original.remove();
+    if (appliedDocTitle && doc.title === appliedDocTitle && youtubeDocTitle !== undefined) {
+      doc.title = youtubeDocTitle;
+    }
     removeStyle();
   };
 }

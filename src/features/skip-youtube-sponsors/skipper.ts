@@ -1,15 +1,25 @@
 import { watchPageVideoId } from '@/lib/youtube';
 import { skipYoutubeSponsors } from '.';
-import { fetchSegments, type Segment, segmentToSkip, skippedCategories } from './segments';
+import {
+  type Category,
+  defaultCategories,
+  fetchSegments,
+  type Segment,
+  segmentToSkip,
+  skippedCategories,
+} from './segments';
 
 interface VideoState {
   videoId: string;
+  categoriesKey: string;
   segments: Segment[];
   /** Segments the user chose to watch (seeked into, or pressed Undo). */
   allowed: Set<Segment>;
   /** Where the user seeked to; also applied to segments that arrive later. */
   userSeeks: number[];
 }
+
+const maxCachedVideos = 50;
 
 function allowSegmentsAt(state: VideoState, time: number) {
   for (const s of state.segments) if (time >= s.start && time < s.end) state.allowed.add(s);
@@ -19,22 +29,30 @@ function allowSegmentsAt(state: VideoState, time: number) {
  * Skips SponsorBlock segments in the main YouTube player while it plays, showing a short notice with
  * Undo. Returns a function that stops it.
  */
-export function startSkipping(): () => void {
+export function startSkipping(
+  getCategories: () => readonly Category[] = () => defaultCategories,
+): () => void {
   const cache = new Map<string, Promise<Segment[]>>();
   let state: VideoState | undefined;
   let ownSeekTo: number | undefined;
   let notice: HTMLElement | undefined;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const segmentsFor = (videoId: string) => {
-    let segments = cache.get(videoId);
+  const segmentsFor = (videoId: string, categories: readonly Category[], key: string) => {
+    const cacheKey = `${videoId}:${key}`;
+    let segments = cache.get(cacheKey);
     if (!segments) {
-      segments = fetchSegments(videoId).catch((error) => {
+      if (cache.size >= maxCachedVideos) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
+      segments = fetchSegments(videoId, fetch, categories).catch((error) => {
         // The service is down or blocked: not the extension's error, so not on the errors page.
         console.debug('Vladan Toolkit: SponsorBlock lookup failed', error);
-        cache.delete(videoId); // Try again next time the video is opened.
+        cache.delete(cacheKey); // Try again next time the video is opened.
         return [];
       });
-      cache.set(videoId, segments);
+      cache.set(cacheKey, segments);
     }
     return segments;
   };
@@ -43,19 +61,34 @@ export function startSkipping(): () => void {
   const mainVideo = (target: EventTarget | null) =>
     target instanceof HTMLVideoElement && target.closest('#movie_player') ? target : undefined;
 
-  /** State of the video on this watch page, looking up its segments when it's new. */
+  /** State of the video on this watch page, looking up its segments when it's new or categories changed. */
   const currentState = () => {
     const videoId = watchPageVideoId(location.href);
     if (!videoId) return undefined;
-    if (state?.videoId !== videoId) {
-      const fresh: VideoState = { videoId, segments: [], allowed: new Set(), userSeeks: [] };
+    const categories = getCategories();
+    const categoriesKey = [...categories].sort().join(',');
+    if (state?.videoId !== videoId || state.categoriesKey !== categoriesKey) {
+      const fresh: VideoState = {
+        videoId,
+        categoriesKey,
+        segments: [],
+        allowed: new Set(),
+        userSeeks: state?.videoId === videoId ? state.userSeeks : [],
+      };
       state = fresh;
-      segmentsFor(videoId).then((segments) => {
+      segmentsFor(videoId, categories, categoriesKey).then((segments) => {
         fresh.segments = segments;
         for (const time of fresh.userSeeks) allowSegmentsAt(fresh, time);
       });
     }
     return state;
+  };
+
+  const clearNotice = () => {
+    clearTimeout(noticeTimer);
+    noticeTimer = undefined;
+    notice?.remove();
+    notice = undefined;
   };
 
   const onTimeUpdate = (event: Event) => {
@@ -93,7 +126,7 @@ export function startSkipping(): () => void {
   };
 
   const showNotice = (video: HTMLVideoElement, segment: Segment) => {
-    notice?.remove();
+    clearNotice();
     const box = document.createElement('div');
     box.dataset.vladanToolkit = skipYoutubeSponsors.id;
     box.setAttribute('role', 'status');
@@ -107,17 +140,30 @@ export function startSkipping(): () => void {
     undo.type = 'button';
     undo.textContent = 'Undo';
     undo.style.cssText =
-      'all:unset;cursor:pointer;color:#3ea6ff;font:inherit;font-weight:700;padding:0 2px';
+      'all:unset;cursor:pointer;color:#3ea6ff;font:inherit;font-weight:700;padding:0 4px;border-radius:4px';
+    undo.addEventListener('focus', () => {
+      if (undo.matches(':focus-visible')) undo.style.outline = '2px solid #3ea6ff';
+    });
+    undo.addEventListener('blur', () => {
+      undo.style.outline = '';
+    });
     undo.addEventListener('click', (event) => {
       event.stopPropagation(); // Don't let the player toggle play/pause.
       state?.allowed.add(segment);
       video.currentTime = segment.start;
-      box.remove();
+      clearNotice();
     });
     box.append(undo);
 
+    const scheduleDismiss = () => {
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(clearNotice, 5000);
+    };
+    box.addEventListener('mouseenter', () => clearTimeout(noticeTimer));
+    box.addEventListener('mouseleave', scheduleDismiss);
+
     (video.closest('#movie_player') ?? document.body).append(box);
-    setTimeout(() => box.remove(), 5000);
+    scheduleDismiss();
     notice = box;
   };
 
@@ -126,6 +172,7 @@ export function startSkipping(): () => void {
   return () => {
     document.removeEventListener('timeupdate', onTimeUpdate, true);
     document.removeEventListener('seeking', onSeeking, true);
-    notice?.remove();
+    clearNotice();
+    cache.clear();
   };
 }

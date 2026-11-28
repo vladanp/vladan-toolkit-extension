@@ -10,6 +10,21 @@ export function defuseLeavePrompts(win: Window, isOn: () => boolean) {
   win.addEventListener('input', () => (typed = true), true); // Only user input fires "input".
   const blocking = () => isOn() && !typed;
 
+  // `window.onbeforeunload = () => "…"` asks by returning a value: drop it.
+  let owner: object | null = win;
+  while (owner && !Object.hasOwn(owner, 'onbeforeunload')) owner = Object.getPrototypeOf(owner);
+  const native = owner && Object.getOwnPropertyDescriptor(owner, 'onbeforeunload');
+  const wrapped = new WeakSet<object>();
+
+  const wrap = (page: (event: BeforeUnloadEvent) => unknown) => {
+    const fn = function (this: Window, event: BeforeUnloadEvent) {
+      const result = page.call(this, event);
+      return blocking() ? undefined : result;
+    };
+    wrapped.add(fn);
+    return fn;
+  };
+
   // Listeners ask with event.preventDefault() or event.returnValue = "…": make both do nothing.
   // Registered first, so it runs before every listener the page adds.
   win.addEventListener(
@@ -20,15 +35,16 @@ export function defuseLeavePrompts(win: Window, isOn: () => boolean) {
         preventDefault: { configurable: true, value: () => {} },
         returnValue: { configurable: true, get: () => '', set: () => {} },
       });
+      // `<body onbeforeunload="…">` in HTML registers directly on the native property, bypassing
+      // our setter: wrap it right before it runs so its return value is also dropped.
+      const bodyHandler = native?.get?.call(win);
+      if (typeof bodyHandler === 'function' && !wrapped.has(bodyHandler)) {
+        native?.set?.call(win, wrap(bodyHandler as (event: BeforeUnloadEvent) => unknown));
+      }
     },
     true,
   );
 
-  // `window.onbeforeunload = () => "…"` asks by returning a value: drop it.
-  // ponytail: <body onbeforeunload="…"> in the HTML bypasses this setter; rare, add if a site needs it.
-  let owner: object | null = win;
-  while (owner && !Object.hasOwn(owner, 'onbeforeunload')) owner = Object.getPrototypeOf(owner);
-  const native = owner && Object.getOwnPropertyDescriptor(owner, 'onbeforeunload');
   if (!native?.set) return;
   let handler: ((event: BeforeUnloadEvent) => unknown) | null = null;
   Object.defineProperty(win, 'onbeforeunload', {
@@ -37,15 +53,7 @@ export function defuseLeavePrompts(win: Window, isOn: () => boolean) {
     get: () => handler,
     set(value: unknown) {
       handler = typeof value === 'function' ? (value as typeof handler) : null;
-      const page = handler;
-      native.set?.call(
-        win,
-        page &&
-          function (this: Window, event: BeforeUnloadEvent) {
-            const result = page.call(this, event);
-            return blocking() ? undefined : result;
-          },
-      );
+      native.set?.call(win, handler ? wrap(handler) : null);
     },
   });
 }

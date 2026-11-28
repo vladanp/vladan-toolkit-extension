@@ -45,15 +45,20 @@ test('lets you right-click, select, copy and paste where the site blocks it', as
   expect(userSelect).toBe('text');
 });
 
-test("keeps an app's own right-click menu and an editor's own paste", async ({ page }) => {
+test("keeps an app's own right-click menu, editor paste and custom clipboard copy", async ({
+  page,
+}) => {
   const seen = await verdicts(page, async () => {
     await page.locator('#app-menu').click({ button: 'right' });
     await page.keyboard.press('Escape');
     await page.locator('#editor').click();
     await page.keyboard.press('Control+V');
+    await page.locator('#async-copy').click({ clickCount: 3 });
+    await page.keyboard.press('Control+C');
   });
   expect(seen).toContain('contextmenu app-menu: blocked');
   expect(seen).toContain('paste editor: blocked');
+  expect(seen).toContain('copy async-copy: blocked');
 });
 
 test('switched off, the site blocks again', async ({ context, page, extensionId }) => {

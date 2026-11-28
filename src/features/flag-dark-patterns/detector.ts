@@ -31,7 +31,7 @@ type Kind = keyof typeof labels;
 const skipped = 'script, style, noscript, textarea, input, select, [contenteditable]';
 // Timers are a few small elements; bigger mutated containers (feeds, grids) aren't worth reading.
 const maxClockChildren = 8;
-// How often a page that didn't look like a shop is checked again (single page apps navigate).
+// Delay before rechecking a page that didn't look like a shop yet (late rendered buy buttons / SPA nav).
 const shopRecheckMs = 3000;
 
 interface ClockState {
@@ -68,33 +68,22 @@ export function looksLikeShop(doc: Document): boolean {
 /**
  * Marks dark patterns on shopping pages: scarcity messages ("only 2 left", "12 people are viewing")
  * and countdown timers (text whose numbers tick down, next to words like "sale ends").
+ * The heavy DOM observer only attaches once the page looks like a shop, keeping non-shop pages idle.
  * Returns the cleanup.
  */
 export function startFlagging(doc: Document = document): () => void {
   const removeStyle = injectStyle(css, owner, doc);
   const clocks = new WeakMap<Element, ClockState>();
+  const win = doc.defaultView;
 
-  // Whether this is a shop, decided when the first candidate shows up. Shops often render their buy
-  // buttons late (or navigate to a product without reloading), so a "no" is checked again later,
-  // and the page rescanned once it turns into a "yes".
-  let shop: boolean | undefined;
+  let active = false;
+  let stopped = false;
   let shopTimer: ReturnType<typeof setTimeout> | undefined;
-  const isShop = () => {
-    shop ??= looksLikeShop(doc);
-    if (!shop) {
-      shopTimer ??= setTimeout(() => {
-        shopTimer = undefined;
-        shop = looksLikeShop(doc);
-        if (shop) scanTree(doc.body);
-      }, shopRecheckMs);
-    }
-    return shop;
-  };
 
   const isFlagged = (el: Element) => el.closest(`[${attribute}]`) !== null;
 
   const flag = (el: Element, kind: Kind) => {
-    if (isFlagged(el) || el.closest(skipped) || !isShop()) return;
+    if (isFlagged(el) || el.closest(skipped)) return;
     el.setAttribute(attribute, kind);
     if (!el.hasAttribute('title')) {
       el.setAttribute('title', labels[kind]);
@@ -180,16 +169,59 @@ export function startFlagging(doc: Document = document): () => void {
       }
     }
   });
-  const start = () => {
+
+  // Lightweight watcher for SPA route changes (title/metadata changes in <head>) while not a shop yet.
+  const headObserver = new MutationObserver(() => {
+    if (!active && !stopped) scheduleShopCheck();
+  });
+
+  const activate = () => {
+    if (active || stopped || !doc.body) return;
+    active = true;
+    clearTimeout(shopTimer);
+    shopTimer = undefined;
+    headObserver.disconnect();
+    win?.removeEventListener('popstate', scheduleShopCheck);
+    win?.removeEventListener('hashchange', scheduleShopCheck);
     observer.observe(doc.body, { subtree: true, childList: true, characterData: true });
     scanTree(doc.body);
+  };
+
+  const checkShop = () => {
+    if (active || stopped || !doc.body) return;
+    if (looksLikeShop(doc)) activate();
+  };
+
+  const scheduleShopCheck = () => {
+    if (active || stopped || shopTimer !== undefined) return;
+    shopTimer = setTimeout(() => {
+      shopTimer = undefined;
+      checkShop();
+    }, shopRecheckMs);
+  };
+
+  const start = () => {
+    if (stopped || !doc.body) return;
+    if (looksLikeShop(doc)) {
+      activate();
+      return;
+    }
+    // Not a shop on initial render: check once more after late SPA hydration, and on route changes.
+    scheduleShopCheck();
+    if (doc.head) headObserver.observe(doc.head, { childList: true, subtree: true });
+    win?.addEventListener('popstate', scheduleShopCheck);
+    win?.addEventListener('hashchange', scheduleShopCheck);
   };
   if (doc.body) start();
   else doc.addEventListener('DOMContentLoaded', start, { once: true });
 
   return () => {
+    stopped = true;
     observer.disconnect();
+    headObserver.disconnect();
     clearTimeout(shopTimer);
+    win?.removeEventListener('popstate', scheduleShopCheck);
+    win?.removeEventListener('hashchange', scheduleShopCheck);
     doc.removeEventListener('DOMContentLoaded', start);
     for (const el of doc.querySelectorAll(`[${attribute}]`)) {
       el.removeAttribute(attribute);

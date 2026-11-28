@@ -1,8 +1,23 @@
+import { useEffect, useState } from 'react';
 import { FeatureToggles } from '@/components/FeatureToggles';
 import { PauseSite } from '@/components/PauseSite';
-import { getVersionLabel } from '@/lib/version';
+import { useSyncSettings } from '@/components/useSyncSettings';
+import { groupForHost, readPausedSites } from '@/lib/features';
 
 export default function App() {
+  const settings = useSyncSettings();
+  const [host, setHost] = useState<string>();
+
+  useEffect(() => {
+    browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      const url = URL.parse(tab?.url ?? '');
+      if (url?.protocol === 'https:' || url?.protocol === 'http:') setHost(url.hostname);
+    });
+  }, []);
+
+  const sites = settings.snapshot ? readPausedSites(settings.snapshot) : undefined;
+  const paused = Boolean(host && sites?.includes(host));
+
   return (
     // Chrome caps popups at 600px tall: the switches scroll between a fixed header and footer.
     <main className="flex max-h-[600px] w-[22rem] flex-col p-3 font-sans">
@@ -13,14 +28,19 @@ export default function App() {
           data-testid="version"
           className="ml-auto rounded-full bg-neutral-200/70 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300"
         >
-          {getVersionLabel(browser.runtime.getManifest().version)}
+          {`v${browser.runtime.getManifest().version}`}
         </span>
       </header>
-      <PauseSite />
+      <PauseSite host={host} sites={sites} onChange={settings.setPausedSites} />
       {/* Side padding keeps the cards' shadows and focus rings unclipped; `relative` keeps the
           screen reader only descriptions (absolutely positioned) inside the scroll area. */}
       <div className="relative -mx-3 min-h-0 overflow-y-auto px-3 pb-1 [scrollbar-width:thin]">
-        <FeatureToggles compact />
+        <FeatureToggles
+          compact
+          settings={settings}
+          priorityGroup={groupForHost(host)}
+          dimmed={paused}
+        />
       </div>
       <button
         type="button"

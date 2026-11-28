@@ -17,8 +17,9 @@ const labelSelector = `p, span, h2, ${sponsoredLink}`;
  */
 export const promotedLabel =
   /^(?:Promoted|Promocionado|Sponsorisé|Anzeige|Promosso|Patrocinado|プロモーション|推广)(?: by\b| •|$)/;
-// ponytail: English only; add other languages' header text when seen.
-export const suggestedLabel = /^(?:Suggested|Suggested for you|Recommended for you)$/;
+/** Suggested post header, in LinkedIn's main languages. */
+export const suggestedLabel =
+  /^(?:Suggested|Suggested for you|Recommended for you|Sugerido|Sugerido para ti|Suggéré|Vorgeschlagen|Empfohlen|Consigliato|Sugerido para você|おすすめ|推荐)$/;
 
 const hiddenAttribute = 'data-vladan-toolkit-linkedin';
 const css = `[${hiddenAttribute}] { display: none !important; }`;

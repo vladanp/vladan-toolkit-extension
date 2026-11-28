@@ -12,6 +12,8 @@ type Send = (request: CookieBannerRequest) => Promise<CookieBannerResponse>;
 export function startRejecting(
   send: Send = (request) => browser.runtime.sendMessage(request),
 ): () => void {
+  const protocol = globalThis.location?.protocol;
+  if (protocol && protocol !== 'http:' && protocol !== 'https:') return () => {};
   let active = true;
   const consent: AutoConsent = new AutoConsent(async (message) => {
     // Only these need the background; status reports etc. are dropped to keep it idle.

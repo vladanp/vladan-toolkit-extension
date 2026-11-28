@@ -18,13 +18,21 @@
     <input id="iban" aria-label="IBAN" />
     <div id="app-menu">The app's own right-click menu</div>
     <div id="editor" contenteditable="true">Editor</div>
+    <div id="async-copy" tabindex="0">Custom async copy</div>
     <script>
-      document.addEventListener('copy', (event) => event.preventDefault());
+      document.addEventListener('copy', (event) => {
+        if (event.target === document.getElementById('async-copy')) return;
+        event.preventDefault();
+      });
       document.getElementById('iban').addEventListener('paste', (event) => event.preventDefault());
       document.getElementById('app-menu').addEventListener('contextmenu', (event) => event.preventDefault());
       document.getElementById('editor').addEventListener('paste', (event) => {
         event.preventDefault();
         event.target.textContent += event.clipboardData.getData('text/plain');
+      });
+      document.getElementById('async-copy').addEventListener('copy', (event) => {
+        event.preventDefault();
+        navigator.clipboard.writeText('custom formatted copy').catch(() => {});
       });
       // The final verdict of each event: registered last on window, the end of its way.
       window.verdicts = [];

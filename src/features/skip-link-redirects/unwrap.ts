@@ -2,7 +2,7 @@
 const wrappers: { host: RegExp; path: RegExp; params: string[] }[] = [
   // Google search, Gmail, Docs: google.com/url?q=… (also google.de, google.co.uk, …)
   {
-    host: /^www\.google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/,
+    host: /^(?:www\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/,
     path: /^\/url$/,
     params: ['q', 'url'],
   },

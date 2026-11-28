@@ -31,6 +31,7 @@ test('plays the original audio and shows the original title', async ({ page }) =
   await openVideo(page);
   await expect.poll(() => audioCalls(page)).toEqual(['English (original)']);
   await expect(title(page)).toHaveText(originalTitle, { useInnerText: true });
+  await expect(page).toHaveTitle(`${originalTitle} - YouTube`);
 });
 
 test('switched off live, shows YouTube’s title again; off, leaves the audio alone', async ({
@@ -40,9 +41,11 @@ test('switched off live, shows YouTube’s title again; off, leaves the audio al
 }) => {
   await openVideo(page);
   await expect(title(page)).toHaveText(originalTitle, { useInnerText: true });
+  await expect(page).toHaveTitle(`${originalTitle} - YouTube`);
 
   await setFeature(context, extensionId, 'Original audio and title', false);
   await expect(title(page)).toHaveText(translatedTitle, { useInnerText: true });
+  await expect(page).toHaveTitle('Sponsor test - YouTube');
 
   await openVideo(page);
   await page.waitForTimeout(500); // The extension's script reads its settings asynchronously.

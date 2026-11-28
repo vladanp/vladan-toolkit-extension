@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createFeatureHub,
   type Feature,
   featureEnabled,
+  featureMultiChoice,
   followFeature,
+  groupForHost,
+  normalizeHost,
   pausedSites,
   tabHost,
   whileEnabled,
@@ -28,6 +32,24 @@ describe('featureEnabled', () => {
   it('persists a user choice', async () => {
     await featureEnabled(feature).setValue(false);
     expect(await featureEnabled(feature).getValue()).toBe(false);
+  });
+});
+
+describe('featureMultiChoice', () => {
+  const multi: Feature = {
+    ...feature,
+    id: 'multi-feature',
+    multiChoice: {
+      label: 'Categories',
+      options: { a: 'A', b: 'B', c: 'C' },
+      defaults: ['a', 'b'],
+    },
+  };
+
+  it('falls back to defaults and persists selections', async () => {
+    expect(await featureMultiChoice(multi).getValue()).toEqual(['a', 'b']);
+    await featureMultiChoice(multi).setValue(['a', 'c']);
+    expect(await featureMultiChoice(multi).getValue()).toEqual(['a', 'c']);
   });
 });
 
@@ -68,7 +90,29 @@ describe('whileEnabled', () => {
   });
 });
 
-describe('paused sites', () => {
+describe('createFeatureHub', () => {
+  it('shares one storage subscription across features and reacts to pause live', async () => {
+    const hub = createFeatureHub('news.example.com');
+    const disable = vi.fn();
+    const enable = vi.fn(() => disable);
+    hub.whileEnabled(feature, enable);
+    await hub.ready;
+    expect(enable).toHaveBeenCalledTimes(1);
+
+    await pausedSites.setValue(['news.example.com']);
+    await settle();
+    expect(disable).toHaveBeenCalledTimes(1);
+
+    await pausedSites.setValue([]);
+    await settle();
+    expect(enable).toHaveBeenCalledTimes(2);
+
+    hub.stop();
+    expect(disable).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('paused sites and host helpers', () => {
   it('turn the feature off on that site, live, and back on when resumed', async () => {
     const seen: boolean[] = [];
     await followFeature(feature, (on) => seen.push(on), 'news.example.com');
@@ -102,5 +146,22 @@ describe('paused sites', () => {
     expect(tabHost(frame as unknown as Location)).toBe('news.example.com');
     expect(tabHost({ hostname: 'news.example.com' } as Location)).toBe('news.example.com');
     expect(tabHost(undefined)).toBe('');
+  });
+
+  it('normalizes user typed hosts and URLs', () => {
+    expect(normalizeHost('  Example.COM ')).toBe('example.com');
+    expect(normalizeHost('https://News.Example.com/path?x=1')).toBe('news.example.com');
+    expect(normalizeHost('localhost:3000')).toBe('localhost');
+    expect(normalizeHost('not a host')).toBeUndefined();
+    expect(normalizeHost('ftp://example.com')).toBeUndefined();
+    expect(normalizeHost('singleword')).toBeUndefined();
+  });
+
+  it('maps hosts to their matching feature group', () => {
+    expect(groupForHost('www.youtube.com')).toBe('YouTube');
+    expect(groupForHost('old.reddit.com')).toBe('Reddit');
+    expect(groupForHost('www.linkedin.com')).toBe('LinkedIn');
+    expect(groupForHost('example.com')).toBeUndefined();
+    expect(groupForHost(undefined)).toBeUndefined();
   });
 });

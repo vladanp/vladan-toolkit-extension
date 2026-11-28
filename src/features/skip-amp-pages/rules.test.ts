@@ -15,6 +15,9 @@ describe('AMP rules', () => {
     expect(redirect(googleAmp, 'https://www.google.co.uk/amp/s/example.org/a?b=1')).toBe(
       'https://example.org/a?b=1',
     );
+    expect(redirect(googleAmp, 'https://google.com/amp/s/example.org/story')).toBe(
+      'https://example.org/story',
+    );
   });
 
   it('send AMP cache links to the page itself', () => {

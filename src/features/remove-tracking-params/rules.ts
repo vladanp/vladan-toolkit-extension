@@ -81,27 +81,39 @@ export const siteTrackingParams: { domains: string[]; params: string[] }[] = [
   { domains: ['tiktok.com'], params: ['_r', '_t', 'is_from_webapp', 'sender_device'] },
 ];
 
-// One rule per parameter, matching it right after "?" or "&" ("^" = a separator character).
-// Each removes all tracking parameters at once, so a URL needs a single redirect.
-const rules: Rule[] = [];
-const addRules = (params: string[], removeParams: string[], requestDomains?: string[]) => {
-  for (const param of params) {
-    rules.push({
-      id: rules.length + 1,
-      priority: 1,
-      action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams } } } },
+// One global rule + one higher priority rule per site group: Chrome's queryTransform.removeParams
+// is a no-op when none of the parameters are present (exact, case sensitive match), so every URL
+// needs at most one redirect without duplicating the full parameter list per parameter.
+const rules: Rule[] = [
+  {
+    id: 1,
+    priority: 1,
+    action: {
+      type: 'redirect',
+      redirect: { transform: { queryTransform: { removeParams: trackingParams } } },
+    },
+    condition: {
+      urlFilter: '?',
+      resourceTypes: ['main_frame', 'sub_frame'],
+    },
+  },
+  ...siteTrackingParams.map(
+    (site, index): Rule => ({
+      id: index + 2,
+      priority: 2,
+      action: {
+        type: 'redirect',
+        redirect: {
+          transform: { queryTransform: { removeParams: [...trackingParams, ...site.params] } },
+        },
+      },
       condition: {
-        urlFilter: `^${param}=`,
-        isUrlFilterCaseSensitive: true,
-        ...(requestDomains && { requestDomains }),
+        urlFilter: '?',
+        requestDomains: site.domains,
         resourceTypes: ['main_frame', 'sub_frame'],
       },
-    });
-  }
-};
-addRules(trackingParams, trackingParams);
-for (const site of siteTrackingParams) {
-  addRules(site.params, [...trackingParams, ...site.params], site.domains);
-}
+    }),
+  ),
+];
 
 export const trackingParamsRuleset: Ruleset = { id: 'remove-tracking-params', rules };

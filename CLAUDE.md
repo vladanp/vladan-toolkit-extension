@@ -39,21 +39,27 @@ The repo is **public**: never commit secrets, tokens, `.env` files, or personal 
 ```
 src/
   entrypoints/        # WXT entrypoints → each becomes part of the manifest
-    background.ts     # service worker
-    popup/            # toolbar popup: feature switches + "All settings"
-    options/          # settings page (opens in a tab): feature switches
-    <feature>.content.ts  # content scripts, one per feature
+    background.ts     # service worker (rulesets, paused badge, cookie banner snippets)
+    popup/            # toolbar popup: active site pause + feature switches + "All settings"
+    options/          # settings page: filterable switches, paused sites manager, backup/reset
+    all-sites.content.ts        # isolated world features for all websites (shared FeatureHub)
+    all-sites-page.content.ts   # page world API wrappers for all websites
+    youtube.content.ts          # isolated world features for YouTube (shared FeatureHub)
+    youtube-page.content.ts     # page world player hooks for YouTube
+    reddit.content.ts           # Reddit cleaner
+    linkedin.content.ts         # LinkedIn feed filter
+    reject-cookie-banners.content.ts  # allFrames cookie banner script
   features/
     registry.ts       # THE list of features (drives the switches)
     rulesets.ts       # network rule features (declarativeNetRequest), read by wxt.config.ts
     <feature-id>/     # one folder per feature: index.ts = definition only; logic, CSS, tests next to it
-  components/         # shared React UI (FeatureToggles)
-  lib/features.ts     # Feature type + groups, featureEnabled(), featureChoice(), whileEnabled(), pausedSites
+  components/         # shared React UI (FeatureToggles, PauseSite, PausedSitesManager, SettingsBackup)
+  lib/features.ts     # Feature type + groups, featureEnabled/Choice/MultiChoice, createFeatureHub(), pausedSites
   lib/style.ts        # injectStyle(): switchable <style> for a page or a shadow root (in a cascade layer)
   lib/main-world.ts   # mainWorldSwitch(): a feature's switch inside the page's own JS world
   lib/page-switch.ts  # shareSwitchWithPage(): isolated world side of that
-  lib/rulesets.ts     # Rule/Ruleset types, syncRuleset() (background)
-  lib/youtube.ts      # watchPageVideoId()
+  lib/rulesets.ts     # Rule/Ruleset types, syncRulesets() / syncPausedSites() (background)
+  lib/youtube.ts      # watchPageVideoId(), videoLookups()
   assets/global.css   # Tailwind entry for extension pages
 e2e/                  # Playwright tests; e2e/fixtures/ = offline models of real sites
 scripts/              # repo tooling (guard run before every push)
@@ -75,26 +81,29 @@ public/icon/          # extension icons
    ```
 
    Keep `index.ts` to the definition: the popup imports every one. Heavy logic goes in other files.
-   A setting beyond on/off: add `choice: { label, options: { value: 'Label', … }, default }`; the popup shows a
-   dropdown next to the switch, and `featureChoice(myFeature)` is its storage item (see `default-youtube-quality`).
+   A setting beyond on/off: add `choice: { label, options: { value: 'Label', … }, default }` (dropdown next to the
+   switch; see `default-youtube-quality`) or `multiChoice: { label, options, defaults }` (checkboxes in Options;
+   see `skip-youtube-sponsors`). If the feature calls an outside API, add `externalService: { name, detail }`.
 2. **Register it** in `src/features/registry.ts`. The popup and settings page then show its switch automatically.
-3. **Gate all behavior on the switch** (it must apply live, without reloading pages). `whileEnabled` and
-   `shareSwitchWithPage` also turn the feature off on sites paused from the popup ("Pause on this site"), and the
-   background exempts paused sites from every network ruleset; code reading `featureEnabled` directly doesn't:
-   - Content script: `src/entrypoints/<feature-id>.content.ts` with
-     `const stop = await whileEnabled(myFeature, () => { start(); return undo; }); ctx.onInvalidated(stop);`
-     For page CSS: `whileEnabled(myFeature, () => injectStyle(css, myFeature.id))`, importing the CSS file with
+3. **Gate all behavior on the switch** (it must apply live, without reloading pages). `whileEnabled`,
+   `createFeatureHub().whileEnabled`, and `shareSwitchWithPage` also turn the feature off on sites paused from the
+   popup ("Pause on this site"), and the background exempts paused sites from every network ruleset; code reading
+   `featureEnabled` directly doesn't:
+   - Content script: wire it into the matching consolidated entrypoint (`all-sites.content.ts`, `youtube.content.ts`,
+     `reddit.content.ts`, `linkedin.content.ts`, or a new `<site>.content.ts` for a new site) using
+     `hub.whileEnabled(myFeature, () => { start(); return undo; })`.
+     For page CSS: `hub.whileEnabled(myFeature, () => injectStyle(css, myFeature.id))`, importing the CSS file with
      `?inline` (see `hide-youtube-shorts`). Don't use manifest injected CSS: it can't be switched off. Elements
      inside a shadow root need `injectStyle(css, id, host.shadowRoot)` (see `clean-reddit/cleaner.ts`).
      `injectStyle` puts the rules in a cascade layer, so write every declaration with `!important`: then they beat
      the page's own `!important` rules whatever their specificity. To hide elements found by script, set a
      `data-vladan-toolkit-*` attribute and style that (see `hide-newsletter-popups/detector.ts`); remove it in `undo`.
-   - Overriding page APIs (e.g. `Notification.requestPermission`): a `world: 'MAIN'` content script, run at
-     `document_start`, that reads the switch with `mainWorldSwitch(feature.id)`, plus an isolated content script
-     calling `shareSwitchWithPage(feature)` (see `block-notification-prompts`). Page world code can't import
-     extension APIs or `#imports`, and must keep working when the switch is off (call the original API).
-     Calling page APIs with a setting (e.g. YouTube's player): the isolated script puts the value in a
-     `data-vladan-toolkit-*` attribute on `<html>` while the switch is on, and the page world script reads and
+   - Overriding page APIs (e.g. `Notification.requestPermission`): wire it into `all-sites-page.content.ts` or
+     `youtube-page.content.ts` (`world: 'MAIN'`, `document_start`), reading the switch with
+     `mainWorldSwitch(feature.id)`, plus `shareSwitchWithPage(feature, document, hub)` in the isolated entrypoint.
+     Page world code can't import extension APIs or `#imports`, and must keep working when the switch is off (call
+     the original API). Calling page APIs with a setting (e.g. YouTube's player): the isolated script puts the value
+     in a `data-vladan-toolkit-*` attribute on `<html>` while the switch is on, and the page world script reads and
      watches it (see `default-youtube-quality`).
    - Background: check `await featureEnabled(myFeature).getValue()` before acting, and use
      `featureEnabled(myFeature).watch(...)` to add/remove listeners, context menus, alarms, etc.

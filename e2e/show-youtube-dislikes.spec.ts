@@ -18,7 +18,17 @@ test.beforeEach(async ({ context, page }) => {
 
 const dislikeButton = (page: Page) => page.getByRole('button', { name: 'Dislike this video' });
 
-test('shows the dislike count, also after moving on to another video', async ({ page }) => {
+test('is off by default so no video id is sent until enabled', async ({ page }) => {
+  await page.waitForTimeout(400);
+  await expect(dislikeButton(page)).toHaveText('👎');
+});
+
+test('shows the dislike count once enabled, also after moving on to another video', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await setFeature(context, extensionId, 'Show YouTube dislikes', true);
   await expect(dislikeButton(page)).toHaveText('👎521K');
   await expect(page.getByRole('button', { name: /^like this video/ })).toHaveText('👍 19M');
 
@@ -30,12 +40,14 @@ test('shows the dislike count, also after moving on to another video', async ({ 
   await expect(dislikeButton(page)).toHaveText('👎1.2K');
 });
 
-test('switched off, shows no count; back on, shows it again', async ({
+test('switched off live, removes the count; back on, shows it again', async ({
   context,
   page,
   extensionId,
 }) => {
+  await setFeature(context, extensionId, 'Show YouTube dislikes', true);
   await expect(dislikeButton(page)).toHaveText('👎521K');
+
   await setFeature(context, extensionId, 'Show YouTube dislikes', false);
   await expect(dislikeButton(page)).toHaveText('👎');
 

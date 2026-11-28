@@ -1,17 +1,70 @@
-import { useEffect, useState } from 'react';
 import { features } from '@/features/registry';
-import { type Feature, featureChoice, featureEnabled, featureGroups } from '@/lib/features';
+import {
+  type Feature,
+  type FeatureGroup,
+  featureGroups,
+  readChoice,
+  readEnabled,
+  readMultiChoice,
+} from '@/lib/features';
+import type { SyncSettings } from './useSyncSettings';
+
+interface FeatureTogglesProps {
+  settings: SyncSettings;
+  compact?: boolean;
+  /** Group to float to the top (e.g. matching the active tab's site in the popup). */
+  priorityGroup?: FeatureGroup;
+  /** Optional text query filtering features by name, description, group or service. */
+  query?: string;
+  /** Visually dims the list when all features are paused on the active tab. */
+  dimmed?: boolean;
+}
 
 /**
  * One on/off switch per registered feature, in a card per group, kept in sync with storage.
  * `compact` (the popup) shows descriptions only on hover and to screen readers.
  */
-export function FeatureToggles({ compact = false }: { compact?: boolean }) {
+export function FeatureToggles({
+  settings,
+  compact = false,
+  priorityGroup,
+  query = '',
+  dimmed = false,
+}: FeatureTogglesProps) {
+  const groups = priorityGroup
+    ? [priorityGroup, ...featureGroups.filter((g) => g !== priorityGroup)]
+    : [...featureGroups];
+  const needle = query.trim().toLowerCase();
+  const matches = (feature: Feature) => {
+    if (!needle) return true;
+    return [
+      feature.name,
+      feature.description,
+      feature.group,
+      feature.externalService?.name ?? '',
+    ].some((text) => text.toLowerCase().includes(needle));
+  };
+
+  const sections = groups
+    .map((group) => ({
+      group,
+      inGroup: features.filter((feature) => feature.group === group && matches(feature)),
+    }))
+    .filter(({ inGroup }) => inGroup.length > 0);
+
+  if (sections.length === 0) {
+    return (
+      <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-neutral-500 shadow-sm ring-1 ring-black/5 dark:bg-neutral-900 dark:text-neutral-400 dark:ring-white/10">
+        No features match &ldquo;{query.trim()}&rdquo;.
+      </p>
+    );
+  }
+
   return (
-    <div className={compact ? 'space-y-2' : 'space-y-6'}>
-      {featureGroups.map((group) => {
-        const inGroup = features.filter((feature) => feature.group === group);
-        if (inGroup.length === 0) return null;
+    <div
+      className={`${compact ? 'space-y-2' : 'space-y-6'} transition-opacity ${dimmed ? 'opacity-60' : ''}`}
+    >
+      {sections.map(({ group, inGroup }) => {
         const headingId = `group-${group.toLowerCase().replaceAll(' ', '-')}`;
         return (
           <section key={group} aria-labelledby={headingId}>
@@ -23,7 +76,12 @@ export function FeatureToggles({ compact = false }: { compact?: boolean }) {
             </h2>
             <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 dark:divide-white/5 dark:bg-neutral-900 dark:ring-white/10">
               {inGroup.map((feature) => (
-                <FeatureToggle key={feature.id} feature={feature} compact={compact} />
+                <FeatureToggle
+                  key={feature.id}
+                  feature={feature}
+                  compact={compact}
+                  settings={settings}
+                />
               ))}
             </ul>
           </section>
@@ -42,49 +100,78 @@ const switchClass =
   'disabled:cursor-default disabled:opacity-50 motion-reduce:transition-none motion-reduce:before:transition-none ' +
   'dark:bg-neutral-700 dark:checked:bg-blue-500';
 
-function FeatureToggle({ feature, compact }: { feature: Feature; compact: boolean }) {
-  const [enabled, setEnabled] = useState<boolean>();
-
-  useEffect(() => {
-    const setting = featureEnabled(feature);
-    setting.getValue().then(setEnabled);
-    return setting.watch(setEnabled);
-  }, [feature]);
-
+function FeatureToggle({
+  feature,
+  compact,
+  settings,
+}: {
+  feature: Feature;
+  compact: boolean;
+  settings: SyncSettings;
+}) {
+  const loaded = settings.snapshot !== undefined;
+  const checked = settings.snapshot
+    ? readEnabled(settings.snapshot, feature)
+    : feature.enabledByDefault;
   const inputId = `feature-${feature.id}`;
-  const checked = enabled ?? feature.enabledByDefault;
+
   return (
     <li
-      className={`flex items-center gap-3 ${compact ? 'px-3 py-1' : 'px-4 py-3'}`}
+      className={compact ? 'px-3 py-1' : 'px-4 py-3'}
       title={compact ? feature.description : undefined}
     >
-      <div className="mr-auto min-w-0">
-        <label htmlFor={inputId} className="cursor-pointer text-sm font-medium">
-          {feature.name}
-        </label>
-        <p
-          id={`${inputId}-description`}
-          className={compact ? 'sr-only' : 'mt-0.5 text-xs text-neutral-500 dark:text-neutral-400'}
-        >
-          {feature.description}
-        </p>
+      <div className="flex items-center gap-3">
+        <div className="mr-auto min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor={inputId} className="cursor-pointer text-sm font-medium">
+              {feature.name}
+            </label>
+            {!compact && feature.externalService && (
+              <span
+                title={feature.externalService.detail}
+                className="rounded-full bg-amber-100/80 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"
+              >
+                Uses {feature.externalService.name}
+              </span>
+            )}
+          </div>
+          <p
+            id={`${inputId}-description`}
+            className={
+              compact ? 'sr-only' : 'mt-0.5 text-xs text-neutral-500 dark:text-neutral-400'
+            }
+          >
+            {feature.description}
+          </p>
+        </div>
+        {feature.choice && (
+          <FeatureChoice
+            feature={feature}
+            choice={feature.choice}
+            settings={settings}
+            disabled={!loaded || !checked}
+          />
+        )}
+        <input
+          id={inputId}
+          type="checkbox"
+          role="switch"
+          className={switchClass}
+          checked={checked}
+          aria-checked={checked}
+          disabled={!loaded}
+          aria-describedby={`${inputId}-description`}
+          onChange={(event) => settings.setEnabled(feature, event.target.checked)}
+        />
       </div>
-      {feature.choice && <FeatureChoice feature={feature} choice={feature.choice} />}
-      <input
-        id={inputId}
-        type="checkbox"
-        role="switch"
-        className={switchClass}
-        checked={checked}
-        aria-checked={checked}
-        disabled={enabled === undefined}
-        aria-describedby={`${inputId}-description`}
-        onChange={(event) => {
-          // Update immediately (storage confirms asynchronously via watch).
-          setEnabled(event.target.checked);
-          featureEnabled(feature).setValue(event.target.checked);
-        }}
-      />
+      {!compact && feature.multiChoice && (
+        <FeatureMultiChoice
+          feature={feature}
+          multiChoice={feature.multiChoice}
+          settings={settings}
+          disabled={!loaded || !checked}
+        />
+      )}
     </li>
   );
 }
@@ -92,28 +179,23 @@ function FeatureToggle({ feature, compact }: { feature: Feature; compact: boolea
 function FeatureChoice({
   feature,
   choice,
+  settings,
+  disabled,
 }: {
   feature: Feature;
   choice: NonNullable<Feature['choice']>;
+  settings: SyncSettings;
+  disabled: boolean;
 }) {
-  const [value, setValue] = useState<string>();
-
-  useEffect(() => {
-    const setting = featureChoice(feature);
-    setting.getValue().then(setValue);
-    return setting.watch(setValue);
-  }, [feature]);
+  const value = settings.snapshot ? readChoice(settings.snapshot, feature) : choice.default;
 
   return (
     <select
       aria-label={choice.label}
-      className="shrink-0 cursor-pointer rounded-lg bg-neutral-100 py-0.5 pr-1 pl-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-default dark:bg-neutral-800"
-      value={value ?? choice.default}
-      disabled={value === undefined}
-      onChange={(event) => {
-        setValue(event.target.value);
-        featureChoice(feature).setValue(event.target.value);
-      }}
+      className="shrink-0 cursor-pointer rounded-lg bg-neutral-100 py-0.5 pr-1 pl-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-default disabled:opacity-50 dark:bg-neutral-800"
+      value={value}
+      disabled={disabled}
+      onChange={(event) => settings.setChoice(feature, event.target.value)}
     >
       {Object.entries(choice.options).map(([option, label]) => (
         <option key={option} value={option}>
@@ -121,5 +203,60 @@ function FeatureChoice({
         </option>
       ))}
     </select>
+  );
+}
+
+function FeatureMultiChoice({
+  feature,
+  multiChoice,
+  settings,
+  disabled,
+}: {
+  feature: Feature;
+  multiChoice: NonNullable<Feature['multiChoice']>;
+  settings: SyncSettings;
+  disabled: boolean;
+}) {
+  const selected = settings.snapshot
+    ? readMultiChoice(settings.snapshot, feature)
+    : [...multiChoice.defaults];
+
+  const toggle = (option: string, checked: boolean) => {
+    const next = checked
+      ? [...new Set([...selected, option])]
+      : selected.filter((item) => item !== option);
+    settings.setMultiChoice(feature, next);
+  };
+
+  return (
+    <fieldset
+      disabled={disabled}
+      className="mt-2.5 flex flex-wrap items-center gap-1.5 disabled:opacity-50"
+    >
+      <legend className="mb-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+        {multiChoice.label}
+      </legend>
+      {Object.entries(multiChoice.options).map(([option, label]) => {
+        const isChecked = selected.includes(option);
+        return (
+          <label
+            key={option}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium ring-1 transition-colors ${
+              isChecked
+                ? 'bg-blue-600/10 text-blue-700 ring-blue-600/25 dark:bg-blue-400/15 dark:text-blue-200 dark:ring-blue-400/30'
+                : 'bg-neutral-100 text-neutral-600 ring-black/5 dark:bg-neutral-800 dark:text-neutral-300 dark:ring-white/10'
+            }`}
+          >
+            <input
+              type="checkbox"
+              className="size-3.5 accent-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500"
+              checked={isChecked}
+              onChange={(event) => toggle(option, event.target.checked)}
+            />
+            {label}
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }

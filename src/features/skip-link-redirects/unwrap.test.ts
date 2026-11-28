@@ -10,6 +10,7 @@ describe('unwrapLink', () => {
         'https://example.com/a?b=1&c=2',
       ],
       ['https://www.google.de/url?url=https%3A%2F%2Fexample.org%2F&rct=j', 'https://example.org/'],
+      ['https://google.com/url?q=https%3A%2F%2Fexample.net%2F', 'https://example.net/'],
       [
         'https://www.youtube.com/redirect?event=video_description&q=https%3A%2F%2Fshop.example%2Fx',
         'https://shop.example/x',

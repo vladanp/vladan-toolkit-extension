@@ -9,10 +9,16 @@ describe('tracking parameter rules', () => {
     expect(trackingParams).toEqual(expect.arrayContaining(['utm_source', 'fbclid', 'gclid']));
   });
 
-  it('has a rule matching each parameter right after ? or &', () => {
-    const filters = rules.map((r) => r.condition.urlFilter);
-    for (const param of trackingParams) expect(filters).toContain(`^${param}=`);
-    for (const rule of rules) expect(rule.condition.isUrlFilterCaseSensitive).toBe(true);
+  it('uses one global rule plus one higher priority rule per site group', () => {
+    expect(rules).toHaveLength(1 + siteTrackingParams.length);
+    const [globalRule, ...siteRules] = rules;
+    expect(globalRule?.condition.urlFilter).toBe('?');
+    expect(globalRule?.condition.requestDomains).toBeUndefined();
+    expect(globalRule?.priority).toBe(1);
+    for (const rule of siteRules) {
+      expect(rule.condition.urlFilter).toBe('?');
+      expect(rule.priority).toBe(2);
+    }
   });
 
   it('removes every global parameter in one redirect', () => {
@@ -26,10 +32,15 @@ describe('tracking parameter rules', () => {
 
   it('only strips site specific parameters on those sites', () => {
     for (const site of siteTrackingParams) {
+      const rule = rules.find((r) => r.condition.requestDomains === site.domains);
+      expect(rule?.action.type).toBe('redirect');
+      const removed =
+        rule?.action.type === 'redirect'
+          ? rule.action.redirect.transform?.queryTransform?.removeParams
+          : undefined;
       for (const param of site.params) {
         expect(trackingParams).not.toContain(param);
-        const rule = rules.find((r) => r.condition.urlFilter === `^${param}=`);
-        expect(rule?.condition.requestDomains).toEqual(site.domains);
+        expect(removed).toContain(param);
       }
     }
   });

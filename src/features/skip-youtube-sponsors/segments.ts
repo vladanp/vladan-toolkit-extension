@@ -1,14 +1,29 @@
 // SponsorBlock (https://sponsor.ajay.app, data CC BY-NC-SA 4.0): crowdsourced segments of YouTube videos.
 const api = 'https://sponsor.ajay.app/api/skipSegments/';
 
-/** SponsorBlock categories that get skipped, with the label shown after skipping. */
+/** SponsorBlock categories the user can skip, with the label shown after skipping. */
 export const skippedCategories = {
   sponsor: 'sponsor',
   selfpromo: 'self promotion',
   interaction: 'subscribe reminder',
   intro: 'intro',
+  outro: 'outro',
+  filler: 'filler',
+  music_offtopic: 'non-music section',
 } as const;
 export type Category = keyof typeof skippedCategories;
+
+/** Categories skipped by default when the user hasn't customized them. */
+export const defaultCategories: readonly Category[] = [
+  'sponsor',
+  'selfpromo',
+  'interaction',
+  'intro',
+];
+
+export function isCategory(value: string): value is Category {
+  return Object.hasOwn(skippedCategories, value);
+}
 
 export interface Segment {
   start: number;
@@ -38,9 +53,16 @@ export async function hashPrefix(videoId: string): Promise<string> {
  * Looks up the skippable segments of a video, sorted by start time. The API answers for every video
  * sharing the hash prefix; the requested one is picked locally.
  */
-export async function fetchSegments(videoId: string, fetchFn = fetch): Promise<Segment[]> {
+export async function fetchSegments(
+  videoId: string,
+  fetchFn = fetch,
+  categories: readonly Category[] = defaultCategories,
+): Promise<Segment[]> {
+  const wanted = categories.filter(isCategory);
+  if (wanted.length === 0) return [];
+  const wantedSet = new Set<string>(wanted);
   const query = new URLSearchParams({
-    categories: JSON.stringify(Object.keys(skippedCategories)),
+    categories: JSON.stringify(wanted),
     actionTypes: JSON.stringify(['skip']),
   });
   const response = await fetchFn(`${api}${await hashPrefix(videoId)}?${query}`, {
@@ -50,7 +72,7 @@ export async function fetchSegments(videoId: string, fetchFn = fetch): Promise<S
   if (!response.ok) throw new Error(`SponsorBlock responded ${response.status}`);
   const videos = (await response.json()) as ApiVideo[];
   return (videos.find((video) => video.videoID === videoId)?.segments ?? [])
-    .filter((s) => s.actionType === 'skip' && Object.hasOwn(skippedCategories, s.category))
+    .filter((s) => s.actionType === 'skip' && wantedSet.has(s.category))
     .map((s) => ({
       start: s.segment[0],
       end: s.segment[1],
