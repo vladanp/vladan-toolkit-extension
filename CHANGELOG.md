@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.3.0...v0.4.0) (2026-11-28)
+
+
+### Features
+
+* improve popup/options UX, consolidate content scripts and fix feature bugs ([d791d71](https://github.com/vladanp/vladan-toolkit-extension/commit/d791d71a048aa9b4c50fe9e0d2d11d30d9c72725))
+
 ## [0.3.0](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.2.0...v0.3.0) (2026-11-07)
 
 
