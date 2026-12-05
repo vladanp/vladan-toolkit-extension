@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Offline page modeling Share buttons, selectable URLs, prose and tracked links. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Clean copy test</title>
+  </head>
+  <body>
+    <button id="share-btn" type="button">Share link</button>
+    <button id="share-prose" type="button">Copy note</button>
+    <p id="url-text">https://example.com/article?id=9&amp;utm_source=chatgpt.com&amp;fbclid=xyz#sec</p>
+    <p id="prose-text">Read https://example.com/article?utm_source=news for details</p>
+    <a id="tracked-link" href="https://youtu.be/dQw4w9WgXcQ?si=share99&amp;t=12">Video</a>
+    <script>
+      document.getElementById('share-btn').addEventListener('click', () => {
+        navigator.clipboard.writeText('https://open.spotify.com/track/abc?si=tracker123');
+      });
+      document.getElementById('share-prose').addEventListener('click', () => {
+        navigator.clipboard.writeText('Check https://open.spotify.com/track/abc?si=keepinprose');
+      });
+    </script>
+  </body>
+</html>

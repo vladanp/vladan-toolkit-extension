@@ -16,36 +16,48 @@ const labelSelector = `p, span, h2, ${sponsoredLink}`;
  * with Acme". Not "Promoted to VP!" or an author called "Promoted Solutions".
  */
 export const promotedLabel =
-  /^(?:Promoted|Promocionado|Sponsorisé|Anzeige|Promosso|Patrocinado|プロモーション|推广)(?: by\b| •|$)/;
+  /^(?:Promoted|Promocionado|Sponsorisé|Anzeige|Promosso|Patrocinado|Promovisano|Sponzorisano|Promowane|Gepromoot|Tanıtılan|Marknadsfört|Propagováno|プロモーション|프로모션|推广)(?: by\b| •|$)/;
 /** Suggested post header, in LinkedIn's main languages. */
 export const suggestedLabel =
-  /^(?:Suggested|Suggested for you|Recommended for you|Sugerido|Sugerido para ti|Suggéré|Vorgeschlagen|Empfohlen|Consigliato|Sugerido para você|おすすめ|推荐)$/;
+  /^(?:Suggested|Suggested for you|Recommended for you|Sugerido|Sugerido para ti|Suggéré|Vorgeschlagen|Empfohlen|Consigliato|Sugerido para você|Predloženo|Preporučeno za vas|Polecane|Sugerowane|Aanbevolen|Voorgesteld|Önerilen|Föreslaget|Doporučeno|おすすめ|추천|推荐)$/;
 
 const hiddenAttribute = 'data-vladan-toolkit-linkedin';
 const css = `[${hiddenAttribute}] { display: none !important; }`;
 
-/** Why the element's post should be hidden, if its leading text (or aria-label) is a label. */
-function reason(el: Element): string | undefined {
-  if (el.matches(sponsoredLink)) return 'promoted';
-  if (el.closest(bodySelector)) return undefined;
-  // The label leads its element; "Promoted by <a>Acme</a>" has the advertiser in child nodes.
-  const lead = [...el.childNodes]
-    .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
-    ?.textContent?.trim();
-  if (!lead) return undefined;
-  if (promotedLabel.test(lead)) return 'promoted';
-  if (suggestedLabel.test(lead)) return 'suggested';
+/** First non-empty direct text node inside `el`, without allocating a childNodes array. */
+function leadText(el: Element): string | undefined {
+  for (let child = el.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const trimmed = child.textContent?.trim();
+      if (trimmed) return trimmed;
+    }
+  }
   return undefined;
 }
 
+/** Why the element's post should be hidden, if its leading text (or aria-label) is a label. */
+function reason(el: Element): string | undefined {
+  if (el.matches(sponsoredLink)) return 'promoted';
+  // Test the short leading text first so 99% of elements avoid expensive `closest()` ancestor walks.
+  const lead = leadText(el);
+  if (!lead) return undefined;
+  let kind: string | undefined;
+  if (promotedLabel.test(lead)) kind = 'promoted';
+  else if (suggestedLabel.test(lead)) kind = 'suggested';
+  if (!kind || el.closest(bodySelector)) return undefined;
+  return kind;
+}
+
 function check(el: Element) {
+  const why = reason(el);
+  if (!why) return;
   const post = el.closest(postSelector);
   if (!post || post.hasAttribute(hiddenAttribute)) return;
-  const why = reason(el);
-  if (why) post.setAttribute(hiddenAttribute, why);
+  post.setAttribute(hiddenAttribute, why);
 }
 
 function scan(root: Element) {
+  if (!root.isConnected || root.closest(`[${hiddenAttribute}]`)) return;
   if (root.matches(labelSelector)) check(root);
   for (const el of root.querySelectorAll(labelSelector)) check(el);
 }
@@ -53,13 +65,25 @@ function scan(root: Element) {
 /** Hides promoted and suggested posts, also ones that load (or finish rendering) later. */
 export function startHidingLinkedinPosts(doc: Document = document): () => void {
   const removeStyle = injectStyle(css, hideLinkedinPromotedPosts.id, doc);
-  // Only what changed: the feed keeps growing as you scroll.
+  const queued = new Set<Element>();
+  let frameId: number | undefined;
+
+  const flush = () => {
+    frameId = undefined;
+    for (const el of queued) scan(el);
+    queued.clear();
+  };
+
+  // Only what changed: the feed keeps growing as you scroll, batched per frame.
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
         const el = node instanceof Element ? node : node.parentElement;
-        if (el) scan(el);
+        if (el) queued.add(el);
       }
+    }
+    if (queued.size > 0 && frameId === undefined) {
+      frameId = requestAnimationFrame(flush);
     }
   });
   observer.observe(doc, { childList: true, subtree: true });
@@ -67,6 +91,8 @@ export function startHidingLinkedinPosts(doc: Document = document): () => void {
 
   return () => {
     observer.disconnect();
+    if (frameId !== undefined) cancelAnimationFrame(frameId);
+    queued.clear();
     removeStyle();
     for (const post of doc.querySelectorAll(`[${hiddenAttribute}]`)) {
       post.removeAttribute(hiddenAttribute);

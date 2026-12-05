@@ -21,7 +21,7 @@ const siteLayout = 'main, article, nav, [role="main"], [role="navigation"]';
 
 /** Signup and discount offers (a popup with an email field needs no such words). */
 export const signupOffer =
-  /\b\d{1,2}\s?%\s*(?:off|discount)\b|\bsave\s+(?:up\s+to\s+)?\d{1,2}\s?%|\bdiscount\b|\bnewsletter\b|\bsubscribe\b|\bfirst\s+(?:order|purchase)\b|\bexclusive\s+(?:offers?|deals?|access|discounts?)\b|\bjoin\s+(?:our|the)\s+(?:list|club|community|newsletter|mailing\s+list|vip)\b|\bmailing\s+list\b|\bsign\s+up\s+(?:for|to\s+(?:get|receive|save))\b/i;
+  /\b\d{1,2}\s?%\s*(?:off|discount|rabatt|réduction|remise|descuento|sconto|desconto)\b|\bsave\s+(?:up\s+to\s+)?\d{1,2}\s?%|\b(?:discount|rabatt|gutschein|réduction|descuento|sconto|desconto)\b|\bnewsletter\b|\b(?:subscribe|abonnieren|s['’]abonner|suscríbete|iscriviti|inscreva-se)\b|\b(?:first\s+(?:order|purchase)|erste\s+bestellung|première\s+commande|primer\s+pedido|primo\s+ordine|primeiro\s+pedido)\b|\bexclusive\s+(?:offers?|deals?|access|discounts?)\b|\bjoin\s+(?:our|the)\s+(?:list|club|community|newsletter|mailing\s+list|vip)\b|\bmailing\s+list\b|\bsign\s+up\s+(?:for|to\s+(?:get|receive|save))\b/i;
 
 // A popup appearing this soon after a click (or Enter/Space) was opened by the user: leave it.
 const userOpenedWithinMs = 1500;
@@ -75,9 +75,18 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
     return overlay;
   };
 
+  const hasTooManyElements = (overlay: Element, limit: number) => {
+    const walker = doc.createTreeWalker(overlay, NodeFilter.SHOW_ELEMENT);
+    let count = 0;
+    while (walker.nextNode()) {
+      if (++count > limit) return true;
+    }
+    return false;
+  };
+
   const isSmallForm = (overlay: Element) => {
     if (notPopups.has(overlay)) return false;
-    if (overlay.querySelectorAll('*').length > 300 || overlay.querySelector(siteLayout)) {
+    if (hasTooManyElements(overlay, 300) || overlay.querySelector(siteLayout)) {
       notPopups.add(overlay); // A whole app or the site's header: don't measure it again.
       return false;
     }
@@ -170,7 +179,8 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
     } else {
       // Only inspect mutated subtrees instead of re-querying the whole document every 250ms.
       for (const el of batch) {
-        if (notPopups.has(el) || el.closest(`[${hiddenAttribute}]`)) continue;
+        if (notPopups.has(el) || userOpened.has(el) || el.closest(`[${hiddenAttribute}]`)) continue;
+        if (el.childElementCount === 0) continue;
         for (const nested of el.querySelectorAll(`${emailInputs}, ${dialogs}`)) {
           candidates.add(nested);
         }
@@ -196,17 +206,55 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
     }, recheckAfterMs);
   };
 
+  // Non-container elements whose style/class churn (animations, icons, media) can't be popups.
+  const ignoredTags = new Set([
+    'SCRIPT',
+    'STYLE',
+    'LINK',
+    'META',
+    'NOSCRIPT',
+    'SVG',
+    'PATH',
+    'IMG',
+    'VIDEO',
+    'AUDIO',
+    'CANVAS',
+    'SOURCE',
+    'BR',
+    'HR',
+  ]);
+  const relevantAttributeTarget = (el: Element) => {
+    if (ignoredTags.has(el.tagName) || el instanceof SVGElement) return false;
+    // Leaf nodes changing class/style (progress bars, hover states) aren't popups unless an input/dialog.
+    return el.childElementCount > 0 || el.matches(`${emailInputs}, ${dialogs}`);
+  };
+
   // Popups are added later or shown by changing a class/style: recheck (throttled) on changes.
   const schedule = () => {
+    if (doc.hidden) return;
     timer ??= setTimeout(() => {
       timer = undefined;
       scan(false);
     }, 250);
   };
+  const onVisibilityChange = () => {
+    if (!doc.hidden && changed.size > 0) schedule();
+  };
   const observer = new MutationObserver((records) => {
     for (const record of records) {
-      if (record.type === 'attributes') changed.add(record.target as Element);
-      for (const node of record.addedNodes) if (node instanceof Element) changed.add(node);
+      if (record.type === 'attributes') {
+        const target = record.target as Element;
+        if (relevantAttributeTarget(target)) changed.add(target);
+      }
+      for (const node of record.addedNodes) {
+        if (
+          node instanceof Element &&
+          !ignoredTags.has(node.tagName) &&
+          !(node instanceof SVGElement)
+        ) {
+          changed.add(node);
+        }
+      }
     }
     if (changed.size > 0) schedule();
   });
@@ -216,6 +264,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
     attributes: true,
     attributeFilter: ['class', 'style', 'hidden', 'open'],
   });
+  doc.addEventListener('visibilitychange', onVisibilityChange);
   win.addEventListener('pointerdown', onPointer, true);
   win.addEventListener('keydown', onKey, true);
   scan(true);
@@ -224,6 +273,7 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
     observer.disconnect();
     clearTimeout(timer);
     clearTimeout(recheckTimer);
+    doc.removeEventListener('visibilitychange', onVisibilityChange);
     win.removeEventListener('pointerdown', onPointer, true);
     win.removeEventListener('keydown', onKey, true);
     for (const el of hidden) el.removeAttribute(hiddenAttribute);

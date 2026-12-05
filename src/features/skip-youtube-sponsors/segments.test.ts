@@ -57,6 +57,8 @@ describe('fetchSegments', () => {
           videoID: 'dQw4w9WgXcQ',
           segments: [
             { segment: [10, 20], category: 'sponsor', actionType: 'skip' },
+            { segment: [30, 40], category: 'preview', actionType: 'skip' },
+            { segment: [42, 48], category: 'exclusive_access', actionType: 'skip' },
             { segment: [50, 60], category: 'music_offtopic', actionType: 'skip' },
           ],
         },
@@ -65,8 +67,14 @@ describe('fetchSegments', () => {
     expect(await fetchSegments('dQw4w9WgXcQ', fetchFn, [])).toEqual([]);
     expect(fetchFn).not.toHaveBeenCalled();
 
-    const segments = await fetchSegments('dQw4w9WgXcQ', fetchFn, ['music_offtopic']);
+    const segments = await fetchSegments('dQw4w9WgXcQ', fetchFn, [
+      'preview',
+      'exclusive_access',
+      'music_offtopic',
+    ]);
     expect(segments).toEqual([
+      { start: 30, end: 40, category: 'preview', videoDuration: 0 },
+      { start: 42, end: 48, category: 'exclusive_access', videoDuration: 0 },
       { start: 50, end: 60, category: 'music_offtopic', videoDuration: 0 },
     ]);
   });

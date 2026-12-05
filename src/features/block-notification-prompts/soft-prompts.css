@@ -1,10 +1,27 @@
 /*
- * Sites' own "Get notifications?" popups shown before the browser's prompt (OneSignal, the most
- * common: slidedown prompt, older popover, and the floating bell).
+ * Sites' own "Get notifications?" popups shown before the browser's prompt (OneSignal, PushEngage,
+ * Webpushr, iZooto, PushCrew, CleverTap, Gravitec and Aimtell).
  */
 #onesignal-slidedown-container,
 #onesignal-popover-container,
-#onesignal-bell-container {
+#onesignal-bell-container,
+#pushengage-opt-in-1,
+#pushengage-opt-in-2,
+#pushengage-opt-in-3,
+#pushengage-opt-in-4,
+#pushengage-opt-in-5,
+.pushengage-opt-in,
+#webpushr-prompt-wrapper,
+#webpushr-bell,
+#izooto-optin,
+.iz-optin-container,
+.pushcrew-chrome-style-notification,
+.pushcrew-safari-style-notification,
+#wzrk_wrapper,
+.wzrk-alert,
+#gravitec-prompt,
+.gravitec-bell-wrapper,
+#aimtell-prompt {
   /* biome-ignore lint/complexity/noImportantStyles: the prompts set their own inline styles */
   display: none !important;
 }

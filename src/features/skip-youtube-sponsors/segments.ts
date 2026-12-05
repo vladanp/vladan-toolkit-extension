@@ -8,7 +8,9 @@ export const skippedCategories = {
   interaction: 'subscribe reminder',
   intro: 'intro',
   outro: 'outro',
+  preview: 'preview',
   filler: 'filler',
+  exclusive_access: 'exclusive access',
   music_offtopic: 'non-music section',
 } as const;
 export type Category = keyof typeof skippedCategories;

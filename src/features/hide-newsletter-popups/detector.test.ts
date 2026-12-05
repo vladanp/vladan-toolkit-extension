@@ -9,6 +9,10 @@ describe('signupOffer', () => {
     'Subscribe and get early access',
     'Sign up to get 15% off',
     'Unlock 10% discount',
+    '15% Rabatt auf deine erste Bestellung',
+    '10% de réduction sur votre première commande',
+    'Suscríbete para recibir 10% de descuento',
+    'Iscriviti e ricevi 10% di sconto',
   ])('recognizes "%s"', (text) => expect(signupOffer.test(text)).toBe(true));
 
   it.each([

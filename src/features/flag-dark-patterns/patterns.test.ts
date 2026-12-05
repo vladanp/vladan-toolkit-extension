@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clockNumbers, countsDown, isScarcityMessage, urgencyWords } from './patterns';
+import {
+  clockNumbers,
+  countsDown,
+  isScarcityMessage,
+  realTimerHost,
+  urgencyWords,
+} from './patterns';
 
 describe('isScarcityMessage', () => {
   it.each([
@@ -17,6 +23,10 @@ describe('isScarcityMessage', () => {
     'We have 6 left at this price',
     '3 rooms left at this price on our site',
     'Booked 12 times in the last 24 hours',
+    'Nur noch 2 Stück auf Lager',
+    'Plus que 3 articles en stock',
+    'Solo quedan 2 unidades',
+    'Solo 2 articoli rimasti',
   ])('flags "%s"', (text) => expect(isScarcityMessage(text)).toBe(true));
 
   it.each([
@@ -28,6 +38,16 @@ describe('isScarcityMessage', () => {
     'Viewing 1-24 of 300 results',
     'Ships in 2 days',
   ])('leaves "%s" alone', (text) => expect(isScarcityMessage(text)).toBe(false));
+});
+
+describe('realTimerHost', () => {
+  it('excludes auction and ticketing sites while keeping regular shops', () => {
+    expect(realTimerHost.test('www.ebay.com')).toBe(true);
+    expect(realTimerHost.test('www.ebay.de')).toBe(true);
+    expect(realTimerHost.test('www.ticketmaster.com')).toBe(true);
+    expect(realTimerHost.test('www.stubhub.co.uk')).toBe(true);
+    expect(realTimerHost.test('shop.example.com')).toBe(false);
+  });
 });
 
 describe('countdown helpers', () => {

@@ -18,6 +18,7 @@ export interface SyncSettings {
   setChoice(feature: Feature, value: string): void;
   setMultiChoice(feature: Feature, value: string[]): void;
   setPausedSites(sites: string[]): void;
+  setMany(updates: Record<string, unknown>): void;
 }
 
 /**
@@ -70,5 +71,11 @@ export function useSyncSettings(): SyncSettings {
     void pausedSites.setValue(sites);
   }, []);
 
-  return { snapshot, setEnabled, setChoice, setMultiChoice, setPausedSites: setPaused };
+  const setMany = useCallback((updates: Record<string, unknown>) => {
+    if (Object.keys(updates).length === 0) return;
+    setSnapshot((current) => ({ ...(current ?? {}), ...updates }));
+    void browser.storage.sync.set(updates);
+  }, []);
+
+  return { snapshot, setEnabled, setChoice, setMultiChoice, setPausedSites: setPaused, setMany };
 }

@@ -11,8 +11,13 @@ ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
 ytd-rich-shelf-renderer[is-shorts],
 ytd-rich-item-renderer:has(a[href^="/shorts/"]),
 /* Search + watch page: Shorts shelves and individual Shorts results */
-grid-shelf-view-model:has(ytm-shorts-lockup-view-model-v2, ytm-shorts-lockup-view-model),
+grid-shelf-view-model:has(
+  ytm-shorts-lockup-view-model-v3,
+  ytm-shorts-lockup-view-model-v2,
+  ytm-shorts-lockup-view-model
+),
 ytd-reel-shelf-renderer,
+ytd-reel-video-renderer,
 ytd-video-renderer:has(a[href^="/shorts/"]),
 ytd-compact-video-renderer:has(a[href^="/shorts/"]),
 yt-lockup-view-model:has(a[href^="/shorts/"]),

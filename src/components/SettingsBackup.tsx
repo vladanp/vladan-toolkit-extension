@@ -1,7 +1,11 @@
 import { type ChangeEvent, useRef, useState } from 'react';
 import { features } from '@/features/registry';
 import {
+  choiceKey,
+  enabledKey,
+  multiChoiceKey,
   normalizeHost,
+  pausedSitesKey,
   readChoice,
   readEnabled,
   readMultiChoice,
@@ -66,27 +70,28 @@ export function SettingsBackup({ settings }: { settings: SyncSettings }) {
         string,
         { enabled?: unknown; choice?: unknown; choices?: unknown }
       >;
+      const updates: Record<string, unknown> = {};
       for (const feature of features) {
         const entry = importedFeatures[feature.id];
         if (!entry || typeof entry !== 'object') continue;
-        if (typeof entry.enabled === 'boolean') settings.setEnabled(feature, entry.enabled);
+        if (typeof entry.enabled === 'boolean') updates[enabledKey(feature.id)] = entry.enabled;
         if (
           feature.choice &&
           typeof entry.choice === 'string' &&
           Object.hasOwn(feature.choice.options, entry.choice)
         ) {
-          settings.setChoice(feature, entry.choice);
+          updates[choiceKey(feature.id)] = entry.choice;
         }
         if (feature.multiChoice && Array.isArray(entry.choices)) {
           const valid = entry.choices.filter(
             (item): item is string =>
               typeof item === 'string' && Object.hasOwn(feature.multiChoice?.options ?? {}, item),
           );
-          settings.setMultiChoice(feature, [...new Set(valid)]);
+          updates[multiChoiceKey(feature.id)] = [...new Set(valid)];
         }
       }
       if (Array.isArray(parsed.pausedSites)) {
-        const sites = [
+        updates[pausedSitesKey] = [
           ...new Set(
             parsed.pausedSites
               .filter((item): item is string => typeof item === 'string')
@@ -94,8 +99,8 @@ export function SettingsBackup({ settings }: { settings: SyncSettings }) {
               .filter((host): host is string => host !== undefined),
           ),
         ];
-        settings.setPausedSites(sites);
       }
+      settings.setMany(updates);
       setStatus({ kind: 'ok', text: 'Settings imported.' });
     } catch {
       setStatus({ kind: 'error', text: "Couldn't read that file. Pick an exported JSON backup." });
@@ -103,12 +108,14 @@ export function SettingsBackup({ settings }: { settings: SyncSettings }) {
   };
 
   const resetDefaults = () => {
+    const updates: Record<string, unknown> = { [pausedSitesKey]: [] };
     for (const feature of features) {
-      settings.setEnabled(feature, feature.enabledByDefault);
-      if (feature.choice) settings.setChoice(feature, feature.choice.default);
-      if (feature.multiChoice) settings.setMultiChoice(feature, [...feature.multiChoice.defaults]);
+      updates[enabledKey(feature.id)] = feature.enabledByDefault;
+      if (feature.choice) updates[choiceKey(feature.id)] = feature.choice.default;
+      if (feature.multiChoice)
+        updates[multiChoiceKey(feature.id)] = [...feature.multiChoice.defaults];
     }
-    settings.setPausedSites([]);
+    settings.setMany(updates);
     setConfirmReset(false);
     setStatus({ kind: 'ok', text: 'All settings reset to defaults.' });
   };

@@ -4,6 +4,8 @@ import { blockLeavePrompts } from '@/features/block-leave-prompts';
 import { defuseLeavePrompts } from '@/features/block-leave-prompts/page';
 import { blockNotificationPrompts } from '@/features/block-notification-prompts';
 import { blockNotificationRequests } from '@/features/block-notification-prompts/page';
+import { copyCleanLinks } from '@/features/copy-clean-links';
+import { cleanClipboardWrites } from '@/features/copy-clean-links/page';
 import { hideGoogleOneTap } from '@/features/hide-google-one-tap';
 import { blockOneTap } from '@/features/hide-google-one-tap/page';
 import { mainWorldSwitch } from '@/lib/main-world';
@@ -15,6 +17,7 @@ export default defineContentScript({
   world: 'MAIN',
   main() {
     defuseCopyBlockers(window, mainWorldSwitch(allowCopyPaste.id).now);
+    cleanClipboardWrites(window, mainWorldSwitch(copyCleanLinks.id).now);
     defuseLeavePrompts(window, mainWorldSwitch(blockLeavePrompts.id).now);
     blockNotificationRequests(window, mainWorldSwitch(blockNotificationPrompts.id));
     if (location.hostname !== 'accounts.google.com') {

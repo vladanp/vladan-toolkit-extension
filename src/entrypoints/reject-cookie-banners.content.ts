@@ -1,6 +1,6 @@
 import { rejectCookieBanners } from '@/features/reject-cookie-banners';
 import { startRejecting } from '@/features/reject-cookie-banners/content';
-import { whileEnabled } from '@/lib/features';
+import { whileEnabled } from '@/lib/feature-hub';
 
 export default defineContentScript({
   matches: ['*://*/*'],

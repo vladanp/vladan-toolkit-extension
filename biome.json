@@ -26,6 +26,14 @@
   },
   "linter": {
     "enabled": true,
+    "domains": {
+      "react": "recommended",
+      "tailwind": "recommended",
+      "test": "recommended",
+      "playwright": "recommended",
+      "project": "recommended",
+      "types": "recommended"
+    },
     "rules": {
       "preset": "recommended"
     }
