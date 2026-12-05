@@ -10,6 +10,7 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     // Process CSS so `?inline` imports return real stylesheets.
     css: true,
+    isolate: false,
     mockReset: true,
     restoreMocks: true,
   },
