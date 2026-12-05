@@ -15,10 +15,22 @@ test('hides watched videos in Subscriptions only', async ({ page }) => {
   for (const selector of kept) await expect(page.locator(selector), selector).toBeVisible();
 });
 
-test('the popup switch shows and hides them live', async ({ context, page, extensionId }) => {
+test('the popup switch shows and hides them live, and 80%+ keeps partially watched videos', async ({
+  context,
+  page,
+  extensionId,
+}) => {
   await setFeature(context, extensionId, 'Hide watched videos in Subscriptions', false);
   for (const selector of watched) await expect(page.locator(selector), selector).toBeVisible();
 
   await setFeature(context, extensionId, 'Hide watched videos in Subscriptions', true);
   for (const selector of watched) await expect(page.locator(selector), selector).toBeHidden();
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.getByRole('combobox', { name: 'Hide threshold' }).selectOption({ label: '80%+' });
+  await popup.close();
+
+  await expect(page.locator('#sub-watched')).toBeVisible(); // 40% progress stays visible.
+  await expect(page.locator('#sub-watched-legacy')).toBeHidden(); // 100% stays hidden.
 });

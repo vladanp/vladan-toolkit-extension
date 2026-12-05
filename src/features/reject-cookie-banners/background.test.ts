@@ -1,13 +1,18 @@
+import type { IndexedCMPRuleset } from '@duckduckgo/autoconsent';
+import compactRules from '@duckduckgo/autoconsent/rules/compact-rules.json';
 import { describe, expect, it, vi } from 'vitest';
 import { answerCookieBannerRequest } from './background';
 
 const sender = (frameId: number, url: string) => ({ tab: { id: 7 }, frameId, url });
+const getRules = async () => compactRules as unknown as IndexedCMPRuleset;
 
 describe('answerCookieBannerRequest', () => {
   it('sends a frame its config and only the rules that can apply to it', async () => {
     const top = await answerCookieBannerRequest(
       { feature: 'reject-cookie-banners', message: { type: 'init', url: 'https://example.com/' } },
       sender(0, 'https://example.com/'),
+      undefined,
+      getRules,
     );
     const unrelatedFrame = await answerCookieBannerRequest(
       {
@@ -15,6 +20,8 @@ describe('answerCookieBannerRequest', () => {
         message: { type: 'init', url: 'https://cmp.example.net/' },
       },
       sender(3, 'https://cmp.example.net/'),
+      undefined,
+      getRules,
     );
     const cmpFrame = await answerCookieBannerRequest(
       {
@@ -22,6 +29,8 @@ describe('answerCookieBannerRequest', () => {
         message: { type: 'init', url: 'https://cf.clym-widget.net/latest/' },
       },
       sender(4, 'https://cf.clym-widget.net/latest/'),
+      undefined,
+      getRules,
     );
     if (
       top?.type !== 'initResp' ||
@@ -31,7 +40,19 @@ describe('answerCookieBannerRequest', () => {
       throw new Error('expected initResp');
     }
 
-    expect(top.config).toMatchObject({ enabled: true, autoAction: 'optOut' });
+    expect(top.config).toMatchObject({
+      enabled: true,
+      autoAction: 'optOut',
+      heuristicMode: 'reject',
+    });
+    const tier1 = await answerCookieBannerRequest(
+      { feature: 'reject-cookie-banners', message: { type: 'init', url: 'https://example.com/' } },
+      sender(0, 'https://example.com/'),
+      undefined,
+      getRules,
+      'tier1',
+    );
+    expect(tier1?.type === 'initResp' && tier1.config.heuristicMode).toBe('tier1');
     const topRules = top.rules.compact?.r.length ?? 0;
     const unrelatedRules = unrelatedFrame.rules.compact?.r.length ?? 0;
     const cmpFrameRules = cmpFrame.rules.compact?.r.length ?? 0;

@@ -1,4 +1,4 @@
-/** Scarcity and "everyone's buying it" messages (English). */
+/** Scarcity and "everyone's buying it" messages (English + major European languages). */
 export const scarcityPatterns = [
   /\bonly\s+\d+\s+(?:items?\s+|pieces?\s+|units?\s+|seats?\s+|rooms?\s+)?(?:left|remaining|available)\b/i,
   /\b\d+\s+(?:items?\s+|pieces?\s+|units?\s+)?(?:left|remaining)\s+in\s+stock\b/i,
@@ -13,11 +13,20 @@ export const scarcityPatterns = [
   /\b(?:we\s+have|there\s+(?:are|is))\s+(?:only\s+)?\d+\s+(?:\w+\s+)?left\b/i,
   /\b\d+\s+(?:\w+\s+){0,2}left\s+(?:at\s+this\s+price|on\s+our\s+site)\b/i,
   /\bbooked\s+\d+\s+times\s+in\s+the\s+(?:last|past)\b/i,
+  // German, French, Spanish, Italian stock scarcity
+  /\bnur\s+noch\s+\d+\s+(?:[\p{L}\p{N}]+\s+)?(?:auf\s+lager|verfügbar|übrig)\b/iu,
+  /\bplus\s+que\s+\d+\s+(?:[\p{L}\p{N}]+\s+)?en\s+stock\b/iu,
+  /\bsolo\s+quedan\s+\d+\b/iu,
+  /\bsolo\s+\d+\s+(?:[\p{L}\p{N}]+\s+)?rimast[io]\b/iu,
 ];
 
 /** Cheap precheck before running the patterns on a text. */
 export const scarcityCue =
-  /left|stock|gone|sold|fast|demand|viewing|looking|watching|carts?\b|baskets?\b|bags?\b|bought|purchased|booked/i;
+  /left|stock|gone|sold|fast|demand|viewing|looking|watching|carts?\b|baskets?\b|bags?\b|bought|purchased|booked|lager|verfügbar|übrig|quedan|rimast/iu;
+
+/** Auction and live event ticketing sites where countdowns and seat counts are real. */
+export const realTimerHost =
+  /(?:^|\.)(?:ebay\.[a-z.]+|ticketmaster\.[a-z.]+|stubhub\.[a-z.]+|seatgeek\.com|eventbrite\.[a-z.]+)$/i;
 
 /**
  * Words that make a ticking timer a sales countdown (not a quiz, video or game clock: so no plain

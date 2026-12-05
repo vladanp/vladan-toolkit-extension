@@ -30,29 +30,37 @@ export function pickQuality(available: readonly string[], preferred: string): st
 interface Player extends HTMLElement {
   getAvailableQualityLevels?(): string[];
   setPlaybackQualityRange?(min: string, max: string): void;
+  getVideoData?(): { video_id?: string };
 }
 
 /**
  * Page world: puts the main player in the picked quality whenever a video loads, and when the pick
- * changes. Skips ads, and releases the quality lock when switched off.
+ * changes. Skips ads, retries once on `playing` if levels arrive late, and releases the lock when
+ * switched off.
  */
 export function keepPickedQuality(doc: Document = document) {
   let locked = false;
-  const apply = (player: Player | null) => {
+  let appliedKey: string | undefined;
+  const apply = (player: Player | null, force = false) => {
     if (!player || player.classList.contains('ad-showing')) return;
     const preferred = doc.documentElement.getAttribute(qualityAttribute);
     if (!preferred) {
+      appliedKey = undefined;
       if (locked) {
         locked = false;
         player.setPlaybackQualityRange?.('tiny', 'highres');
       }
       return;
     }
+    const videoId = player.getVideoData?.().video_id ?? '';
+    const key = `${videoId}:${preferred}`;
+    if (!force && appliedKey === key) return;
     const available = player.getAvailableQualityLevels?.();
-    if (!available) return;
+    if (!available || available.length === 0) return;
     const quality = pickQuality(available, preferred);
     if (quality) {
       locked = true;
+      appliedKey = key;
       player.setPlaybackQualityRange?.(quality, quality);
     }
   };
@@ -60,12 +68,25 @@ export function keepPickedQuality(doc: Document = document) {
   doc.addEventListener(
     'loadedmetadata',
     (event) => {
-      if (event.target instanceof HTMLVideoElement) apply(event.target.closest('#movie_player'));
+      if (event.target instanceof HTMLVideoElement) {
+        appliedKey = undefined;
+        apply(event.target.closest('#movie_player'), true);
+      }
+    },
+    true,
+  );
+  // Slow connections sometimes report empty quality levels during loadedmetadata; retry once when playing.
+  doc.addEventListener(
+    'playing',
+    (event) => {
+      if (event.target instanceof HTMLVideoElement) {
+        apply(event.target.closest('#movie_player'), false);
+      }
     },
     true,
   );
   // A new pick (or the switch turned on/off) also applies to the video that is already playing.
-  new MutationObserver(() => apply(doc.querySelector('#movie_player'))).observe(
+  new MutationObserver(() => apply(doc.querySelector('#movie_player'), true)).observe(
     doc.documentElement,
     { attributeFilter: [qualityAttribute] },
   );

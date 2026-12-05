@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, test } from './fixtures';
+import { expect, expectRuleset, setFeature, test } from './fixtures';
 
 const youtubePage = path.join(import.meta.dirname, 'fixtures', 'youtube.html');
 
@@ -40,6 +40,23 @@ test('hides every kind of Shorts element and nothing else', async ({ page }) => 
   await page.goto('https://www.youtube.com/');
   for (const selector of shorts) await expect(page.locator(selector), selector).toBeHidden();
   for (const selector of regular) await expect(page.locator(selector), selector).toBeVisible();
+});
+
+test('opens direct Shorts links in the regular watch player when enabled', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+}) => {
+  await expectRuleset(serviceWorker, 'hide-youtube-shorts', true);
+  await page.goto('https://www.youtube.com/shorts/dQw4w9WgXcQ');
+  await page.waitForURL('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+  await setFeature(context, extensionId, 'Hide YouTube Shorts', false);
+  await expectRuleset(serviceWorker, 'hide-youtube-shorts', false);
+  await page.goto('https://www.youtube.com/shorts/dQw4w9WgXcQ');
+  await page.waitForTimeout(400);
+  expect(page.url()).toBe('https://www.youtube.com/shorts/dQw4w9WgXcQ');
 });
 
 test('the popup switch turns it off and on live, without reloading YouTube', async ({

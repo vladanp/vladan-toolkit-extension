@@ -6,4 +6,12 @@ export const hideWatchedSubscriptions = {
   description: "Hides videos you've started or finished from your Subscriptions feed.",
   group: 'YouTube',
   enabledByDefault: true,
+  choice: {
+    label: 'Hide threshold',
+    options: {
+      any: 'Any progress',
+      mostly: '80%+',
+    },
+    default: 'any',
+  },
 } satisfies Feature;

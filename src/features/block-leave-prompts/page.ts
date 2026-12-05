@@ -7,7 +7,13 @@
  */
 export function defuseLeavePrompts(win: Window, isOn: () => boolean) {
   let typed = false;
-  win.addEventListener('input', () => (typed = true), true); // Only user input fires "input".
+  const markEdited = () => {
+    typed = true;
+    win.removeEventListener('input', markEdited, true);
+    win.removeEventListener('change', markEdited, true);
+  };
+  win.addEventListener('input', markEdited, true); // Only user input fires "input".
+  win.addEventListener('change', markEdited, true); // File pickers and selects fire "change".
   const blocking = () => isOn() && !typed;
 
   // `window.onbeforeunload = () => "…"` asks by returning a value: drop it.

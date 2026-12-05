@@ -4,11 +4,28 @@ import {
   filterCompactRules,
   type IndexedCMPRuleset,
 } from '@duckduckgo/autoconsent';
-import compactRules from '@duckduckgo/autoconsent/rules/compact-rules.json';
 import { browser } from 'wxt/browser';
 import type { CookieBannerRequest, CookieBannerResponse } from './protocol';
 
-const rules = compactRules as unknown as IndexedCMPRuleset;
+export type CookieBannerMode = Extract<Config['heuristicMode'], 'reject' | 'tier1'>;
+
+let rulesPromise: Promise<IndexedCMPRuleset> | undefined;
+
+/** Loads and caches the bundled autoconsent ruleset on first use so SW cold starts stay tiny. */
+function loadRules(): Promise<IndexedCMPRuleset> {
+  rulesPromise ??= fetch(
+    new URL('autoconsent/compact-rules.json', browser.runtime.getURL('/')).href,
+  )
+    .then((response) => {
+      if (!response.ok) throw new Error(`Couldn't load autoconsent rules (${response.status})`);
+      return response.json() as Promise<IndexedCMPRuleset>;
+    })
+    .catch((error) => {
+      rulesPromise = undefined;
+      throw error;
+    });
+  return rulesPromise;
+}
 
 export const autoconsentConfig: Partial<Config> = {
   enabled: true,
@@ -49,10 +66,13 @@ export async function answerCookieBannerRequest(
   { message }: CookieBannerRequest,
   sender: Sender,
   run = runSnippet,
+  getRules: () => Promise<IndexedCMPRuleset> = loadRules,
+  heuristicMode: CookieBannerMode = 'reject',
 ): Promise<CookieBannerResponse> {
   const tabId = sender.tab?.id;
   const frameId = sender.frameId ?? 0;
   if (message.type === 'init') {
+    const rules = await getRules();
     return {
       type: 'initResp',
       // Only the rules that can apply to this page (generic ones + this site's), not all ~1000.
@@ -63,7 +83,7 @@ export async function answerCookieBannerRequest(
           mainFrame: frameId === 0,
         }),
       },
-      config: autoconsentConfig as Config,
+      config: { ...autoconsentConfig, heuristicMode } as Config,
     };
   }
   let result = false;

@@ -27,6 +27,21 @@ export const trackingParams = [
   'utm_source_platform',
   'utm_creative_format',
   'utm_marketing_tactic',
+  // Matomo / Piwik campaign tags
+  'mtm_source',
+  'mtm_medium',
+  'mtm_campaign',
+  'mtm_kwd',
+  'mtm_content',
+  'mtm_cid',
+  'mtm_group',
+  'mtm_placement',
+  'pk_source',
+  'pk_medium',
+  'pk_campaign',
+  'pk_kwd',
+  'pk_content',
+  'pk_cid',
   // Ad click ids
   'gclid',
   'gclsrc',
@@ -49,6 +64,7 @@ export const trackingParams = [
   'srsltid',
   'rb_clickid',
   'wickedid',
+  'irclickid',
   // Email and marketing automation
   'mc_cid',
   'mc_eid',
@@ -66,8 +82,16 @@ export const trackingParams = [
   '_kx',
   'ml_subscriber',
   'ml_subscriber_hash',
+  'sfmc_id',
+  'sfmc_activityid',
+  '_bhlid',
+  'ck_subscriber_id',
+  'sc_cid',
   's_cid',
   '_openstat',
+  'guccounter',
+  'guce_referrer',
+  'guce_referrer_sig',
   // Share link referrers
   'ref_src',
   'ref_url',
@@ -75,10 +99,48 @@ export const trackingParams = [
 
 /** Parameters that are tracking only on specific sites (elsewhere the same name can mean something). */
 export const siteTrackingParams: { domains: string[]; params: string[] }[] = [
-  // Share links: "?si=…" identifies who shared.
-  { domains: ['youtube.com', 'youtu.be', 'open.spotify.com'], params: ['si'] },
+  // Share links: "?si=…" identifies who shared; "pp" and "feature" track YouTube navigation.
+  { domains: ['youtube.com', 'youtu.be'], params: ['si', 'pp', 'feature'] },
+  { domains: ['open.spotify.com'], params: ['si'] },
   { domains: ['x.com', 'twitter.com'], params: ['s', 't'] },
   { domains: ['tiktok.com'], params: ['_r', '_t', 'is_from_webapp', 'sender_device'] },
+  { domains: ['reddit.com'], params: ['rdt_cid', 'share_id', 'rdid'] },
+  {
+    domains: [
+      'amazon.com',
+      'amazon.co.uk',
+      'amazon.de',
+      'amazon.fr',
+      'amazon.it',
+      'amazon.es',
+      'amazon.ca',
+      'amazon.co.jp',
+    ],
+    params: [
+      'tag',
+      'psc',
+      'pd_rd_w',
+      'pd_rd_r',
+      'pd_rd_wg',
+      'pf_rd_p',
+      'pf_rd_r',
+      'qid',
+      'sr',
+      'dib',
+      'dib_tag',
+      'sp_csd',
+      'content-id',
+      'ref_',
+    ],
+  },
+  {
+    domains: ['linkedin.com'],
+    params: ['trk', 'trkEmail', 'lipi', 'licu', 'midToken', 'midSig', 'rcm'],
+  },
+  {
+    domains: ['facebook.com', 'instagram.com', 'threads.net', 'threads.com'],
+    params: ['mibextid', 'rdid', 'share_url', 'eav', 'paipv'],
+  },
 ];
 
 // One global rule + one higher priority rule per site group: Chrome's queryTransform.removeParams

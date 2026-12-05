@@ -7,6 +7,7 @@ import {
   isScarcityMessage,
   normalize,
   productSchema,
+  realTimerHost,
   scarcityCue,
   urgencyWords,
 } from './patterns';
@@ -54,11 +55,12 @@ export function looksLikeShop(doc: Document): boolean {
   }
   for (const el of doc.querySelectorAll('button, a, input[type="submit"], [role="button"]')) {
     // Visible text and accessible name can differ ("See availability" / "Opens Hotel X information").
-    for (const label of [
-      el.textContent,
-      el.getAttribute('aria-label'),
-      (el as HTMLInputElement).value,
-    ]) {
+    // Skip `textContent` on big card-wrapper anchors (lots of descendants) to avoid building huge strings.
+    const labels =
+      el.childElementCount <= 6
+        ? [el.textContent, el.getAttribute('aria-label'), (el as HTMLInputElement).value]
+        : [el.getAttribute('aria-label'), (el as HTMLInputElement).value];
+    for (const label of labels) {
       if (label && label.length < 60 && buyAction.test(label)) return true;
     }
   }
@@ -72,6 +74,7 @@ export function looksLikeShop(doc: Document): boolean {
  * Returns the cleanup.
  */
 export function startFlagging(doc: Document = document): () => void {
+  if (realTimerHost.test(doc.location?.hostname ?? '')) return () => {};
   const removeStyle = injectStyle(css, owner, doc);
   const clocks = new WeakMap<Element, ClockState>();
   const win = doc.defaultView;
@@ -79,6 +82,7 @@ export function startFlagging(doc: Document = document): () => void {
   let active = false;
   let stopped = false;
   let shopTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastCheckedUrl: string | undefined;
 
   const isFlagged = (el: Element) => el.closest(`[${attribute}]`) !== null;
 
@@ -170,9 +174,19 @@ export function startFlagging(doc: Document = document): () => void {
     }
   });
 
-  // Lightweight watcher for SPA route changes (title/metadata changes in <head>) while not a shop yet.
-  const headObserver = new MutationObserver(() => {
-    if (!active && !stopped) scheduleShopCheck();
+  // Lightweight watcher for SPA route changes (URL/metadata changes in <head>) while not a shop yet.
+  const headObserver = new MutationObserver((records) => {
+    if (active || stopped) return;
+    const urlChanged = doc.location?.href !== lastCheckedUrl;
+    const addedMetadata = records.some((record) =>
+      [...record.addedNodes].some(
+        (node) =>
+          node instanceof Element &&
+          (node.tagName === 'META' ||
+            (node.tagName === 'SCRIPT' && node.getAttribute('type') === 'application/ld+json')),
+      ),
+    );
+    if (urlChanged || addedMetadata) scheduleShopCheck();
   });
 
   const activate = () => {
@@ -189,6 +203,7 @@ export function startFlagging(doc: Document = document): () => void {
 
   const checkShop = () => {
     if (active || stopped || !doc.body) return;
+    lastCheckedUrl = doc.location?.href;
     if (looksLikeShop(doc)) activate();
   };
 
@@ -202,6 +217,7 @@ export function startFlagging(doc: Document = document): () => void {
 
   const start = () => {
     if (stopped || !doc.body) return;
+    lastCheckedUrl = doc.location?.href;
     if (looksLikeShop(doc)) {
       activate();
       return;
