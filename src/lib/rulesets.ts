@@ -1,5 +1,11 @@
 import { browser } from 'wxt/browser';
-import { type Feature, featureEnabled, pausedSites } from './features';
+import {
+  enabledKey,
+  type Feature,
+  pausedSitesKey,
+  readEnabled,
+  readPausedSites,
+} from './feature-hub';
 
 /**
  * A declarativeNetRequest rule (the subset this extension uses). Chrome applies these itself, before
@@ -40,22 +46,20 @@ export interface Ruleset {
  */
 export function syncRulesets(rulesetFeatures: readonly Feature[]) {
   if (rulesetFeatures.length === 0) return;
-  const settings = rulesetFeatures.map((feature) => ({
-    id: feature.id,
-    setting: featureEnabled(feature),
-  }));
+  const keys = rulesetFeatures.map((feature) => enabledKey(feature.id));
+  const keySet = new Set(keys);
   let queue = Promise.resolve();
   const sync = () => {
-    // Serialized and rereading settings, so a late result can't overwrite a newer one.
+    // Serialized and rereading settings in one batch, so a late result can't overwrite a newer one.
     queue = queue
       .then(async () => {
-        const states = await Promise.all(settings.map((entry) => entry.setting.getValue()));
+        const snapshot = await browser.storage.sync.get(keys);
         const enableRulesetIds: string[] = [];
         const disableRulesetIds: string[] = [];
-        settings.forEach((entry, index) => {
-          if (states[index]) enableRulesetIds.push(entry.id);
-          else disableRulesetIds.push(entry.id);
-        });
+        for (const feature of rulesetFeatures) {
+          if (readEnabled(snapshot, feature)) enableRulesetIds.push(feature.id);
+          else disableRulesetIds.push(feature.id);
+        }
         await browser.declarativeNetRequest.updateEnabledRulesets({
           ...(enableRulesetIds.length > 0 && { enableRulesetIds }),
           ...(disableRulesetIds.length > 0 && { disableRulesetIds }),
@@ -63,7 +67,10 @@ export function syncRulesets(rulesetFeatures: readonly Feature[]) {
       })
       .catch((error) => console.error("Couldn't switch the network rules", error));
   };
-  for (const { setting } of settings) setting.watch(sync);
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync') return;
+    if (Object.keys(changes).some((key) => keySet.has(key))) sync();
+  });
   sync();
 }
 
@@ -101,12 +108,15 @@ export function syncPausedSites() {
         const removeRuleIds = existing
           ? existing.map((rule) => rule.id)
           : Array.from({ length: lastCount }, (_, i) => pausedSitesRuleId + i);
-        const addRules = pausedSitesRule(await pausedSites.getValue());
+        const snapshot = await browser.storage.sync.get([pausedSitesKey]);
+        const addRules = pausedSitesRule(readPausedSites(snapshot));
         lastCount = Math.max(addRules.length, 1);
         await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
       })
       .catch((error) => console.error("Couldn't exempt the paused sites", error));
   };
-  pausedSites.watch(sync);
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && Object.hasOwn(changes, pausedSitesKey)) sync();
+  });
   sync();
 }

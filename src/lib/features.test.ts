@@ -143,7 +143,12 @@ describe('paused sites and host helpers', () => {
       hostname: 'consent.cmp.example',
       ancestorOrigins: ['https://news.example.com'],
     };
+    const sandboxed = {
+      hostname: 'widget.example.com',
+      ancestorOrigins: ['null'],
+    };
     expect(tabHost(frame as unknown as Location)).toBe('news.example.com');
+    expect(tabHost(sandboxed as unknown as Location)).toBe('widget.example.com');
     expect(tabHost({ hostname: 'news.example.com' } as Location)).toBe('news.example.com');
     expect(tabHost(undefined)).toBe('');
   });

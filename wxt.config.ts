@@ -1,4 +1,5 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
@@ -8,6 +9,9 @@ import { rulesets } from './src/features/rulesets';
 // `wxt clean` wipes). web-ext needs an absolute path that already exists, or it uses a temp profile.
 const chromiumProfile = resolve('.chrome-dev-profile');
 mkdirSync(chromiumProfile, { recursive: true });
+
+const require = createRequire(import.meta.url);
+const autoconsentRulesPath = require.resolve('@duckduckgo/autoconsent/rules/compact-rules.json');
 
 // See https://wxt.dev/api/config.html
 export default defineConfig({
@@ -25,7 +29,7 @@ export default defineConfig({
     // Only what features need (see CLAUDE.md):
     //   storage: per feature on/off settings
     //   scripting: cookie banners (autoconsent's built in snippets for some consent popups)
-    //   declarativeNetRequestWithHostAccess: tracking parameters, AMP links (network rules)
+    //   declarativeNetRequestWithHostAccess: tracking parameters, Reddit translations, Shorts links (network rules)
     permissions: ['storage', 'scripting', 'declarativeNetRequestWithHostAccess'],
     // Cookie banners, popups, tracking parameters and dark patterns are on every website.
     host_permissions: ['*://*/*'],
@@ -39,6 +43,12 @@ export default defineConfig({
       for (const { id, rules } of rulesets) {
         files.push({ relativeDest: `rules/${id}.json`, contents: JSON.stringify(rules) });
       }
+      // Shipped as a static JSON asset so the service worker loads it lazily on first cookie-banner
+      // request instead of parsing ~600 KB of inline JS on every cold start.
+      files.push({
+        relativeDest: 'autoconsent/compact-rules.json',
+        contents: readFileSync(autoconsentRulesPath, 'utf8'),
+      });
     },
   },
   webExt: {

@@ -1,4 +1,4 @@
-import { type Feature, type FeatureHub, followFeature } from './features';
+import { type Feature, type FeatureHub, followFeature } from './feature-hub';
 import { askEvent, switchDetail, switchEvent } from './main-world';
 
 /**

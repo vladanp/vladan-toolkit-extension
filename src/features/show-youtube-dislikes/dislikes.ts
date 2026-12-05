@@ -1,5 +1,5 @@
 import { injectStyle } from '@/lib/style';
-import { videoLookups, watchPageVideoId } from '@/lib/youtube';
+import { setBounded, videoLookups, watchWatchPage } from '@/lib/youtube';
 import { showYoutubeDislikes } from '.';
 import css from './dislikes.css?inline';
 
@@ -15,15 +15,13 @@ export async function fetchDislikes(videoId: string): Promise<number> {
   return dislikes;
 }
 
-const metadataSelector = 'ytd-watch-metadata';
-const buttonSelector = `${metadataSelector} dislike-button-view-model button`;
+const buttonSelector = 'ytd-watch-metadata dislike-button-view-model button';
 const countAttribute = 'data-vladan-toolkit-dislikes';
 
 /** Writes the watched video's dislike count into its dislike button. Returns a function that stops. */
 export function startShowingDislikes(doc: Document = document): () => void {
   const removeStyle = injectStyle(css, showYoutubeDislikes.id, doc);
   const shown = new Map<string, string>(); // Video id to formatted count, once it has arrived.
-  let stopped = false;
   let cachedLang: string | undefined;
   let formatter: Intl.NumberFormat | undefined;
 
@@ -36,36 +34,14 @@ export function startShowingDislikes(doc: Document = document): () => void {
     return formatter.format(dislikes);
   };
 
+  let watcher: ReturnType<typeof watchWatchPage> | undefined;
   const lookUp = videoLookups('dislike count', fetchDislikes, (videoId, dislikes) => {
     // Like YouTube's own counts: 1.2K, 12K, 521K, 19M.
-    shown.set(videoId, formatCount(dislikes));
-    if (!stopped) render();
+    setBounded(shown, videoId, formatCount(dislikes));
+    watcher?.schedule();
   });
 
-  let watchedMetadata: Element | null = null;
-  let watchingDocument = false;
-
-  const attachObserver = () => {
-    const metadata = doc.querySelector(metadataSelector);
-    if (metadata && metadata === watchedMetadata && !watchingDocument) return;
-    observer.disconnect();
-    watchedMetadata = metadata;
-    if (doc.head)
-      observer.observe(doc.head, { childList: true, subtree: true, characterData: true });
-    if (metadata) {
-      watchingDocument = false;
-      observer.observe(metadata, { childList: true, subtree: true });
-    } else if (doc.documentElement) {
-      watchingDocument = true;
-      observer.observe(doc.documentElement, { childList: true, subtree: true });
-    }
-  };
-
-  // YouTube rerenders the buttons and swaps videos without loading a new page.
-  const render = () => {
-    if (watchedMetadata && !watchedMetadata.isConnected) watchedMetadata = null;
-    attachObserver();
-    const videoId = watchPageVideoId(doc.location.href);
+  watcher = watchWatchPage(doc, (videoId) => {
     lookUp(videoId);
     const text = videoId && shown.get(videoId);
     for (const button of doc.querySelectorAll(buttonSelector)) {
@@ -81,28 +57,10 @@ export function startShowingDislikes(doc: Document = document): () => void {
       }
       if (count.textContent !== text) count.textContent = text;
     }
-  };
-
-  let pending = false;
-  const schedule = () => {
-    if (pending || stopped) return;
-    pending = true;
-    requestAnimationFrame(() => {
-      pending = false;
-      if (!stopped) render();
-    });
-  };
-  const observer = new MutationObserver(schedule);
-  const win = doc.defaultView;
-  win?.addEventListener('yt-navigate-finish', schedule);
-  win?.addEventListener('popstate', schedule);
-  render();
+  });
 
   return () => {
-    stopped = true;
-    observer.disconnect();
-    win?.removeEventListener('yt-navigate-finish', schedule);
-    win?.removeEventListener('popstate', schedule);
+    watcher.stop();
     removeStyle();
     for (const count of doc.querySelectorAll(`[${countAttribute}]`)) count.remove();
   };

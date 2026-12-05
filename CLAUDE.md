@@ -54,12 +54,13 @@ src/
     rulesets.ts       # network rule features (declarativeNetRequest), read by wxt.config.ts
     <feature-id>/     # one folder per feature: index.ts = definition only; logic, CSS, tests next to it
   components/         # shared React UI (FeatureToggles, PauseSite, PausedSitesManager, SettingsBackup)
-  lib/features.ts     # Feature type + groups, featureEnabled/Choice/MultiChoice, createFeatureHub(), pausedSites
+  lib/feature-hub.ts  # Feature type + groups, createFeatureHub(), followFeature(), whileEnabled() (no @wxt-dev/storage; used by content scripts & background)
+  lib/features.ts     # re-exports feature-hub + WXT storage items (featureEnabled/Choice/MultiChoice, pausedSites)
   lib/style.ts        # injectStyle(): switchable <style> for a page or a shadow root (in a cascade layer)
   lib/main-world.ts   # mainWorldSwitch(): a feature's switch inside the page's own JS world
   lib/page-switch.ts  # shareSwitchWithPage(): isolated world side of that
   lib/rulesets.ts     # Rule/Ruleset types, syncRulesets() / syncPausedSites() (background)
-  lib/youtube.ts      # watchPageVideoId(), videoLookups()
+  lib/youtube.ts      # watchPageVideoId(), videoLookups(), watchWatchPage(), setBounded()
   assets/global.css   # Tailwind entry for extension pages
 e2e/                  # Playwright tests; e2e/fixtures/ = offline models of real sites
 scripts/              # repo tooling (guard run before every push)
