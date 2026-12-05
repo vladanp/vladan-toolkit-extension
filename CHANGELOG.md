@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.0](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.4.1...v0.5.0) (2026-12-05)
+
+
+### Features
+
+* add cookie banner heuristic mode choice and expand tracking, redirect, widget and multilingual rules ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+* add Copy clean links to strip tracking parameters from Share buttons, Ctrl+C and right-click ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+* add Copy clean links, update existing features, drop AMP and optimize runtime ([#12](https://github.com/vladanp/vladan-toolkit-extension/issues/12)) ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+* add SponsorBlock timeline markers, Backspace undo and preview/exclusive categories ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+* redirect YouTube Shorts to the regular watch player and add 80%+ watched threshold ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+* remove the "Open normal pages instead of AMP" feature ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+
+
+### Bug Fixes
+
+* **deps:** update dependencies, Node 26.14, pnpm 12.26, tooling and resolve advisories ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+
+
+### Performance
+
+* lazy load autoconsent rules, trim content scripts and optimize DOM and storage hotspots ([5bf0b03](https://github.com/vladanp/vladan-toolkit-extension/commit/5bf0b03990a038809c9bb012603bd8836f71863b))
+
 ## [0.4.1](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.4.0...v0.4.1) (2026-11-28)
 
 
