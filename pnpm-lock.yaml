@@ -189,8 +189,8 @@ importers:
   .:
     dependencies:
       '@duckduckgo/autoconsent':
-        specifier: 18.18.0
-        version: 18.18.0
+        specifier: 18.19.0
+        version: 18.19.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -459,8 +459,8 @@ packages:
     engines: {node: '>= 22.12'}
     hasBin: true
 
-  '@duckduckgo/autoconsent@18.18.0':
-    resolution: {integrity: sha512-QTuDmppqIb6H+oC9qheB8rD0/46NKlsP4h3rMlBA/GrhuG8sbZfiqQ4zry1jA0ldr0WuA6hm1i7pgqIAQDpYAQ==}
+  '@duckduckgo/autoconsent@18.19.0':
+    resolution: {integrity: sha512-YWBCj4stsCmVPyPMw14NpOOvoX4dJRNI7qFht2EzULQ2hmLorRRcIA+EQAyXb55MkVqSRzdLJ5rLCzBQQasnZg==}
 
   '@eslint-community/eslint-utils@4.10.1':
     resolution: {integrity: sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==}
@@ -3150,7 +3150,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@duckduckgo/autoconsent@18.18.0': {}
+  '@duckduckgo/autoconsent@18.19.0': {}
 
   '@eslint-community/eslint-utils@4.10.1(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
