@@ -30,7 +30,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "@duckduckgo/autoconsent": "18.18.0",
+    "@duckduckgo/autoconsent": "18.19.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
