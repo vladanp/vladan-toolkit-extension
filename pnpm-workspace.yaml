@@ -1,5 +1,7 @@
 allowBuilds:
   lefthook: true
+minimumReleaseAgeExclude:
+  - "@duckduckgo/autoconsent@19.4.0"
 overrides:
   minimatch@>=7.0.0 <11.0.8: ">=11.0.8"
 saveExact: true
