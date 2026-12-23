@@ -16,7 +16,7 @@ const labelSelector = `p, span, h2, ${sponsoredLink}`;
  * with Acme". Not "Promoted to VP!" or an author called "Promoted Solutions".
  */
 export const promotedLabel =
-  /^(?:Promoted|Promocionado|Sponsorisé|Anzeige|Promosso|Patrocinado|Promovisano|Sponzorisano|Promowane|Gepromoot|Tanıtılan|Marknadsfört|Propagováno|プロモーション|프로모션|推广)(?: by\b| •|$)/;
+  /^(?:Promoted|Promocionado|Sponsorisé|Anzeige|Gesponsert|Promosso|Patrocinado|Promovisano|Sponzorisano|Promowane|Gepromoot|Tanıtılan|Marknadsfört|Propagováno|プロモーション|프로모션|推广)(?: (?:by|por|par|von|da|od)\b| •|$)/;
 /** Suggested post header, in LinkedIn's main languages. */
 export const suggestedLabel =
   /^(?:Suggested|Suggested for you|Recommended for you|Sugerido|Sugerido para ti|Suggéré|Vorgeschlagen|Empfohlen|Consigliato|Sugerido para você|Predloženo|Preporučeno za vas|Polecane|Sugerowane|Aanbevolen|Voorgesteld|Önerilen|Föreslaget|Doporučeno|おすすめ|추천|推荐)$/;

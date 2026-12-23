@@ -15,6 +15,8 @@ describe('isOriginal', () => {
     expect(isOriginal({ getXtags: () => 'Cg8KBWFjb250EgZkdWJiZWQKCgoEbGFuZxICZGU' })).toBe(false);
     expect(isOriginal(track('original', 'en-US'))).toBe(true);
     expect(isOriginal(track('dubbed-auto', 'de'))).toBe(false);
+    expect(isOriginal({ name: 'English (original)' })).toBe(true);
+    expect(isOriginal({ xtags: 'acont=original' })).toBe(true);
     expect(isOriginal({ getXtags: () => '' })).toBe(false);
     expect(isOriginal({})).toBe(false);
   });

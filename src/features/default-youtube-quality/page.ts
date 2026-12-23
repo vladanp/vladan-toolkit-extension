@@ -29,14 +29,15 @@ export function pickQuality(available: readonly string[], preferred: string): st
 /** The bit of YouTube's player API (methods on the #movie_player element) this uses. */
 interface Player extends HTMLElement {
   getAvailableQualityLevels?(): string[];
+  setPlaybackQuality?(quality: string): void;
   setPlaybackQualityRange?(min: string, max: string): void;
   getVideoData?(): { video_id?: string };
 }
 
 /**
  * Page world: puts the main player in the picked quality whenever a video loads, and when the pick
- * changes. Skips ads, retries once on `playing` if levels arrive late, and releases the lock when
- * switched off.
+ * changes. Skips ads, retries on `canplay`/`playing` if levels arrive late (e.g. after a pre-roll
+ * ad), and releases the lock when switched off.
  */
 export function keepPickedQuality(doc: Document = document) {
   let locked = false;
@@ -62,6 +63,7 @@ export function keepPickedQuality(doc: Document = document) {
       locked = true;
       appliedKey = key;
       player.setPlaybackQualityRange?.(quality, quality);
+      player.setPlaybackQuality?.(quality);
     }
   };
   // Every video (also after in page navigation) loads into the same <video>. Media events don't bubble.
@@ -75,16 +77,18 @@ export function keepPickedQuality(doc: Document = document) {
     },
     true,
   );
-  // Slow connections sometimes report empty quality levels during loadedmetadata; retry once when playing.
-  doc.addEventListener(
-    'playing',
-    (event) => {
-      if (event.target instanceof HTMLVideoElement) {
-        apply(event.target.closest('#movie_player'), false);
-      }
-    },
-    true,
-  );
+  // Slow connections or post-ad transitions sometimes report empty levels during loadedmetadata.
+  for (const type of ['canplay', 'playing'] as const) {
+    doc.addEventListener(
+      type,
+      (event) => {
+        if (event.target instanceof HTMLVideoElement) {
+          apply(event.target.closest('#movie_player'), false);
+        }
+      },
+      true,
+    );
+  }
   // A new pick (or the switch turned on/off) also applies to the video that is already playing.
   new MutationObserver(() => apply(doc.querySelector('#movie_player'), true)).observe(
     doc.documentElement,

@@ -1,6 +1,6 @@
 # Privacy policy: Vladan Toolkit
 
-_Last updated: December 5, 2026_
+_Last updated: December 23, 2026_
 
 Vladan Toolkit does **not collect or sell any personal or browsing data**, and has no servers of its own.
 Everything runs inside your browser, except the two lookups described under "Outside services"; one of them

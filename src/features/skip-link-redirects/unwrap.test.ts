@@ -46,6 +46,14 @@ describe('unwrapLink', () => {
         'https://example.com/from-bing?x=1',
       ],
       [
+        `https://www.bing.com/ck/a?u=a1${Buffer.from('https://example.com/café', 'utf8').toString('base64url')}`,
+        'https://example.com/caf%C3%A9',
+      ],
+      [
+        'https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fwww.google.com%2Furl%3Fq%3Dhttps%253A%252F%252Fexample.com%252Fnested',
+        'https://example.com/nested',
+      ],
+      [
         'https://deref-gmx.net/mail/client/abc/dereferrer/?redirectUrl=https%3A%2F%2Fexample.com',
         'https://example.com/',
       ],

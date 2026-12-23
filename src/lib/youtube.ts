@@ -45,12 +45,17 @@ export function videoLookups<T>(
   };
 }
 
-/** The video id of a watch page URL (youtube.com/watch?v=…), if it is one. */
+const livePath = /^\/live\/([\w-]{11})(?:\/|$)/;
+
+/** The video id of a YouTube watch or live VOD URL (`/watch?v=…` or `/live/…`), if it is one. */
 export function watchPageVideoId(url: string): string | undefined {
   const parsed = URL.parse(url);
-  if (parsed?.pathname !== '/watch') return undefined;
-  const id = parsed.searchParams.get('v');
-  return id && /^[\w-]{11}$/.test(id) ? id : undefined;
+  if (!parsed) return undefined;
+  if (parsed.pathname === '/watch') {
+    const id = parsed.searchParams.get('v');
+    return id && /^[\w-]{11}$/.test(id) ? id : undefined;
+  }
+  return livePath.exec(parsed.pathname)?.[1];
 }
 
 const watchMetadataSelector = 'ytd-watch-metadata';
@@ -60,29 +65,38 @@ interface NavigationTarget {
   removeEventListener(type: 'currententrychange', listener: () => void): void;
 }
 
+export interface WatchPageHub {
+  subscribe(listener: (videoId: string | undefined) => void): () => void;
+  schedule(): void;
+  stop(): void;
+}
+
 /**
- * Calls `onUpdate` whenever a YouTube watch page's video or metadata changes, batched per frame.
- * Keeps its DOM observer disconnected while off `/watch` pages (Home, Subscriptions, Search) and
- * narrows observation to `ytd-watch-metadata` (plus `<title>`) once mounted.
+ * Shared watcher for YouTube watch/live pages: keeps a single MutationObserver (disconnected off
+ * watch pages, narrowed to `ytd-watch-metadata` + `<title>` once mounted) and one set of navigation
+ * listeners, fanning updates out to every enabled YouTube feature.
  */
-export function watchWatchPage(
-  doc: Document,
-  onUpdate: (videoId: string | undefined) => void,
-): { schedule: () => void; stop: () => void } {
+export function createWatchPageHub(doc: Document = document): WatchPageHub {
+  const listeners = new Set<(videoId: string | undefined) => void>();
   let stopped = false;
+  let running = false;
   let frameId: number | undefined;
   let watchedMetadata: Element | null = null;
   let watchedTitle: Element | null = null;
   let watchingDocument = false;
 
+  const disconnectObserver = () => {
+    if (watchedMetadata || watchedTitle || watchingDocument) {
+      observer.disconnect();
+      watchedMetadata = null;
+      watchedTitle = null;
+      watchingDocument = false;
+    }
+  };
+
   const syncObserver = (videoId: string | undefined) => {
-    if (!videoId) {
-      if (watchedMetadata || watchedTitle || watchingDocument) {
-        observer.disconnect();
-        watchedMetadata = null;
-        watchedTitle = null;
-        watchingDocument = false;
-      }
+    if (!videoId || listeners.size === 0) {
+      disconnectObserver();
       return;
     }
     if (watchedMetadata && !watchedMetadata.isConnected) watchedMetadata = null;
@@ -110,14 +124,14 @@ export function watchWatchPage(
   };
 
   const run = () => {
-    if (stopped) return;
+    if (stopped || listeners.size === 0) return;
     const videoId = watchPageVideoId(doc.location.href);
     syncObserver(videoId);
-    onUpdate(videoId);
+    for (const listener of [...listeners]) listener(videoId);
   };
 
   const schedule = () => {
-    if (frameId !== undefined || stopped) return;
+    if (frameId !== undefined || stopped || listeners.size === 0) return;
     frameId = requestAnimationFrame(() => {
       frameId = undefined;
       run();
@@ -126,20 +140,63 @@ export function watchWatchPage(
 
   const observer = new MutationObserver(schedule);
   const win = doc.defaultView as (Window & { navigation?: NavigationTarget }) | null;
-  win?.addEventListener('yt-navigate-finish', schedule);
-  win?.addEventListener('popstate', schedule);
-  win?.navigation?.addEventListener('currententrychange', schedule);
-  run();
+
+  const attachNav = () => {
+    if (running) return;
+    running = true;
+    win?.addEventListener('yt-navigate-start', schedule);
+    win?.addEventListener('yt-navigate-finish', schedule);
+    win?.addEventListener('popstate', schedule);
+    win?.navigation?.addEventListener('currententrychange', schedule);
+  };
+
+  const detachNav = () => {
+    if (!running) return;
+    running = false;
+    disconnectObserver();
+    if (frameId !== undefined) {
+      cancelAnimationFrame(frameId);
+      frameId = undefined;
+    }
+    win?.removeEventListener('yt-navigate-start', schedule);
+    win?.removeEventListener('yt-navigate-finish', schedule);
+    win?.removeEventListener('popstate', schedule);
+    win?.navigation?.removeEventListener('currententrychange', schedule);
+  };
 
   return {
+    subscribe(listener) {
+      if (stopped) return () => {};
+      listeners.add(listener);
+      attachNav();
+      const videoId = watchPageVideoId(doc.location.href);
+      syncObserver(videoId);
+      listener(videoId);
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) detachNav();
+      };
+    },
     schedule,
     stop() {
       stopped = true;
-      observer.disconnect();
-      if (frameId !== undefined) cancelAnimationFrame(frameId);
-      win?.removeEventListener('yt-navigate-finish', schedule);
-      win?.removeEventListener('popstate', schedule);
-      win?.navigation?.removeEventListener('currententrychange', schedule);
+      listeners.clear();
+      detachNav();
     },
+  };
+}
+
+/**
+ * Convenience wrapper for a single consumer watching YouTube watch/live page updates.
+ */
+export function watchWatchPage(
+  doc: Document,
+  onUpdate: (videoId: string | undefined) => void,
+): { schedule: () => void; stop: () => void } {
+  const hub = createWatchPageHub(doc);
+  hub.subscribe(onUpdate);
+  return {
+    schedule: () => hub.schedule(),
+    stop: () => hub.stop(),
   };
 }

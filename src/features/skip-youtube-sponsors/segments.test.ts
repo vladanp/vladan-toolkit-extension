@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchSegments, hashPrefix, type Segment, segmentToSkip } from './segments';
+import {
+  fetchSegments,
+  fetchSegmentsResilient,
+  hashPrefix,
+  nextUpcomingSegment,
+  type Segment,
+  segmentToSkip,
+} from './segments';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -80,6 +87,27 @@ describe('fetchSegments', () => {
   });
 });
 
+describe('fetchSegmentsResilient', () => {
+  it('falls back to api.sponsor.ajay.app and then background fetch when primary fails', async () => {
+    const direct = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => json({}, 503));
+    const background = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      json([
+        {
+          videoID: 'dQw4w9WgXcQ',
+          segments: [{ segment: [10, 25], category: 'sponsor', actionType: 'skip' }],
+        },
+      ]),
+    );
+
+    const segments = await fetchSegmentsResilient('dQw4w9WgXcQ', ['sponsor'], direct, background);
+    expect(direct).toHaveBeenCalledTimes(2);
+    expect(String(direct.mock.calls[0]?.[0])).toContain('https://sponsor.ajay.app/');
+    expect(String(direct.mock.calls[1]?.[0])).toContain('https://api.sponsor.ajay.app/');
+    expect(background).toHaveBeenCalledTimes(1);
+    expect(segments).toEqual([{ start: 10, end: 25, category: 'sponsor', videoDuration: 0 }]);
+  });
+});
+
 describe('segmentToSkip', () => {
   const sponsor: Segment = { start: 10, end: 20, category: 'sponsor', videoDuration: 300 };
   const intro: Segment = { start: 0, end: 5, category: 'intro', videoDuration: 0 };
@@ -102,5 +130,17 @@ describe('segmentToSkip', () => {
     expect(segmentToSkip(segments, 12, 301.5, none)).toBe(sponsor);
     expect(segmentToSkip(segments, 12, Number.NaN, none)).toBe(sponsor); // Length not known yet.
     expect(segmentToSkip(segments, 2, 250, none)).toBe(intro); // Submitted length unknown.
+  });
+
+  it('clamps end-of-video segments to duration so playback cannot loop at the end', () => {
+    const outro: Segment = { start: 95, end: 100.8, category: 'outro', videoDuration: 101 };
+    expect(segmentToSkip([outro], 96, 100, none)).toBe(outro);
+    expect(segmentToSkip([outro], 100, 100, none)).toBeUndefined();
+  });
+
+  it('finds the next upcoming eligible segment for scheduled skipping', () => {
+    expect(nextUpcomingSegment(segments, 6, 300, none)).toBe(sponsor);
+    expect(nextUpcomingSegment(segments, 6, 300, new Set([sponsor]))).toBeUndefined();
+    expect(nextUpcomingSegment(segments, 25, 300, none)).toBeUndefined();
   });
 });

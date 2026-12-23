@@ -26,6 +26,7 @@ const wrappers: { host: RegExp; path: RegExp; params: string[] }[] = [
 ];
 
 const bingRedirectHost = /^(?:www\.)?bing\.com$/;
+const utf8Decoder = new TextDecoder('utf-8', { fatal: false });
 
 function httpHref(raw: string | null): string | undefined {
   if (!raw) return undefined;
@@ -35,7 +36,7 @@ function httpHref(raw: string | null): string | undefined {
     : undefined;
 }
 
-/** Bing search outbound redirect: `/ck/a?...&u=a1<base64url of target URL>`. */
+/** Bing search outbound redirect: `/ck/a?...&u=a1<base64url of UTF-8 target URL>`. */
 function unwrapBing(url: URL): string | undefined {
   if (!bingRedirectHost.test(url.hostname) || url.pathname !== '/ck/a') return undefined;
   const encoded = url.searchParams.get('u');
@@ -43,14 +44,15 @@ function unwrapBing(url: URL): string | undefined {
   try {
     const base64 = encoded.slice(2).replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
-    return httpHref(atob(padded));
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return httpHref(utf8Decoder.decode(bytes));
   } catch {
     return undefined;
   }
 }
 
-/** The real address behind a redirect link, if `href` is one (only http/https targets). */
-export function unwrapLink(href: string): string | undefined {
+function unwrapOnce(href: string): string | undefined {
   const url = URL.parse(href);
   if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return undefined;
   const bing = unwrapBing(url);
@@ -64,10 +66,24 @@ export function unwrapLink(href: string): string | undefined {
 }
 
 /**
+ * The real address behind a redirect link (unwrapping up to 3 nested redirect hops, e.g. Outlook
+ * Safe Links wrapping a Google or Substack redirect). Only http/https targets.
+ */
+export function unwrapLink(href: string): string | undefined {
+  let current = unwrapOnce(href);
+  if (!current) return undefined;
+  for (let hop = 0; hop < 2; hop++) {
+    const next = unwrapOnce(current);
+    if (!next || next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+/**
  * Takes links to redirect pages straight to the real page: on a redirect page itself, goes on at
- * once; on other pages, rewrites a wrapped link when it's clicked (before the browser follows it),
- * middle clicked, or right clicked (so "Copy link address" copies the real one). Returns a function
- * that stops.
+ * once; on other pages, rewrites a wrapped link when clicked, middle clicked, right clicked (so
+ * "Copy link address" copies the real one), or activated via Enter. Returns a function that stops.
  */
 export function startSkippingRedirects(win: Window = window): () => void {
   const target = win === win.top ? unwrapLink(win.location.href) : undefined;
@@ -77,6 +93,7 @@ export function startSkippingRedirects(win: Window = window): () => void {
   }
   const fix = (event: Event) => {
     if (event.type === 'mousedown' && (event as MouseEvent).button !== 1) return;
+    if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Enter') return;
     // composedPath: also links inside shadow roots.
     const link = event
       .composedPath()
@@ -84,7 +101,7 @@ export function startSkippingRedirects(win: Window = window): () => void {
     const real = link && unwrapLink(link.href);
     if (link && real) link.href = real;
   };
-  const types = ['click', 'auxclick', 'mousedown', 'contextmenu'];
+  const types = ['click', 'auxclick', 'mousedown', 'contextmenu', 'keydown'];
   for (const type of types) win.addEventListener(type, fix, true);
   return () => {
     for (const type of types) win.removeEventListener(type, fix, true);

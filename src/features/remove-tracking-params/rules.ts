@@ -65,6 +65,21 @@ export const trackingParams = [
   'rb_clickid',
   'wickedid',
   'irclickid',
+  'rdt_cid',
+  // HubSpot Ads & Adobe campaign tracking
+  'hsa_acc',
+  'hsa_cam',
+  'hsa_grp',
+  'hsa_ad',
+  'hsa_src',
+  'hsa_net',
+  'hsa_ver',
+  'hsa_la',
+  'hsa_ol',
+  'hsa_kw',
+  'hsa_mt',
+  'hsa_tgt',
+  's_kwcid',
   // Email and marketing automation
   'mc_cid',
   'mc_eid',
@@ -104,7 +119,7 @@ export const siteTrackingParams: { domains: string[]; params: string[] }[] = [
   { domains: ['open.spotify.com'], params: ['si'] },
   { domains: ['x.com', 'twitter.com'], params: ['s', 't'] },
   { domains: ['tiktok.com'], params: ['_r', '_t', 'is_from_webapp', 'sender_device'] },
-  { domains: ['reddit.com'], params: ['rdt_cid', 'share_id', 'rdid'] },
+  { domains: ['reddit.com'], params: ['share_id', 'rdid'] },
   {
     domains: [
       'amazon.com',

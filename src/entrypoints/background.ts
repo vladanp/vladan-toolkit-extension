@@ -6,6 +6,7 @@ import {
 } from '@/features/reject-cookie-banners/background';
 import { isCookieBannerRequest } from '@/features/reject-cookie-banners/protocol';
 import { rulesets } from '@/features/rulesets';
+import { createBackgroundFetcher, isBackgroundFetchRequest } from '@/lib/background-fetch';
 import {
   choiceKey,
   enabledKey,
@@ -33,6 +34,8 @@ export default defineBackground(() => {
     .filter((f): f is Feature => f !== undefined);
   syncRulesets(rulesetFeatures);
   syncPausedSites();
+
+  const backgroundFetch = createBackgroundFetcher();
 
   // Cached per service worker lifetime so tab events and cookie banner messages avoid repeated storage IPC.
   const cookieKey = enabledKey(rejectCookieBanners.id);
@@ -99,6 +102,7 @@ export default defineBackground(() => {
   });
 
   browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (pausedSet && pausedSet.size === 0 && !badgedTabs.has(tabId)) return;
     if (changeInfo.url || changeInfo.status === 'loading') {
       void updateTabBadge(tabId, changeInfo.url ?? tab.url);
     }
@@ -116,6 +120,10 @@ export default defineBackground(() => {
   void refreshAllBadges();
 
   browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (isBackgroundFetchRequest(request)) {
+      backgroundFetch(request.url).then(sendResponse, () => sendResponse({ ok: false, status: 0 }));
+      return true;
+    }
     if (!isCookieBannerRequest(request)) return;
     stateReady
       .then(() => {

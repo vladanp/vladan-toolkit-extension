@@ -25,8 +25,9 @@ export const signupOffer =
 
 // A popup appearing this soon after a click (or Enter/Space) was opened by the user: leave it.
 const userOpenedWithinMs = 1500;
-// Changed elements looked at per scan; the rest wait for the next one.
+// Changed elements looked at per scan; the rest wait for the next one (capped to avoid unbounded growth).
 const maxTargetsPerScan = 200;
+const maxQueuedTargets = 400;
 // Popups that slide or fade in are looked at again once their animation is done.
 const recheckAfterMs = 800;
 
@@ -225,8 +226,13 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
   ]);
   const relevantAttributeTarget = (el: Element) => {
     if (ignoredTags.has(el.tagName) || el instanceof SVGElement) return false;
+    if (notPopups.has(el) || userOpened.has(el)) return false;
     // Leaf nodes changing class/style (progress bars, hover states) aren't popups unless an input/dialog.
-    return el.childElementCount > 0 || el.matches(`${emailInputs}, ${dialogs}`);
+    if (el.childElementCount > 0) return true;
+    const tag = el.tagName;
+    if (tag === 'INPUT' || tag === 'DIALOG') return el.matches(`${emailInputs}, ${dialogs}`);
+    if (el.hasAttribute('role') || el.hasAttribute('aria-modal')) return el.matches(dialogs);
+    return false;
   };
 
   // Popups are added later or shown by changing a class/style: recheck (throttled) on changes.
@@ -242,15 +248,18 @@ export function startHidingNewsletterPopups(win: Window = window): () => void {
   };
   const observer = new MutationObserver((records) => {
     for (const record of records) {
+      if (changed.size >= maxQueuedTargets) break;
       if (record.type === 'attributes') {
         const target = record.target as Element;
         if (relevantAttributeTarget(target)) changed.add(target);
       }
       for (const node of record.addedNodes) {
+        if (changed.size >= maxQueuedTargets) break;
         if (
           node instanceof Element &&
           !ignoredTags.has(node.tagName) &&
-          !(node instanceof SVGElement)
+          !(node instanceof SVGElement) &&
+          !notPopups.has(node)
         ) {
           changed.add(node);
         }

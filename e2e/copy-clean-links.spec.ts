@@ -38,6 +38,14 @@ test('strips tracking parameters on Share buttons, Ctrl+C and right-click, leavi
     'href',
     'https://youtu.be/dQw4w9WgXcQ?t=12',
   );
+
+  // Right-clicking a wrapped redirect link unwraps it AND strips tracking params in one step.
+  await page.locator('#wrapped-tracked-link').click({ button: 'right' });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#wrapped-tracked-link')).toHaveAttribute(
+    'href',
+    'https://example.com/post?id=42',
+  );
 });
 
 test('switched off live, leaves copied links unchanged', async ({ context, page, extensionId }) => {

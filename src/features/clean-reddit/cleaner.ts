@@ -43,6 +43,13 @@ export function startCleaning(doc: Document = document): () => void {
       if (!box.isConnected) return true;
     }
     for (const record of records) {
+      // Once the search box is mounted, ignore feed/main scrolling churn.
+      if (
+        record.target instanceof Element &&
+        record.target.closest('shreddit-feed, main') !== null
+      ) {
+        continue;
+      }
       for (const node of record.addedNodes) {
         if (!(node instanceof Element)) continue;
         if (

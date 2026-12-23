@@ -16,7 +16,7 @@ import { startHidingNewsletterPopups } from '@/features/hide-newsletter-popups/d
 import { skipLinkRedirects } from '@/features/skip-link-redirects';
 import { startSkippingRedirects } from '@/features/skip-link-redirects/unwrap';
 import { createFeatureHub } from '@/lib/feature-hub';
-import { shareSwitchWithPage } from '@/lib/page-switch';
+import { shareSwitchesWithPage } from '@/lib/page-switch';
 import { injectStyle } from '@/lib/style';
 
 // Isolated world content script for all websites features, sharing one storage subscription.
@@ -27,28 +27,37 @@ export default defineContentScript({
     const hub = createFeatureHub();
     ctx.onInvalidated(() => hub.stop());
 
-    // Early (document_start): stylesheets, redirect unwrapping, clean copy and page world switch bridges.
-    hub.whileEnabled(hideChatWidgets, () => injectStyle(chatWidgetsCss, hideChatWidgets.id));
+    const isGoogleAccounts = location.hostname === 'accounts.google.com';
 
-    if (location.hostname !== 'accounts.google.com') {
-      ctx.onInvalidated(shareSwitchWithPage(hideGoogleOneTap, document, hub));
+    // Single shared isolated -> page world switch bridge for all MAIN-world wrappers.
+    ctx.onInvalidated(
+      shareSwitchesWithPage(
+        [
+          allowCopyPaste,
+          copyCleanLinks,
+          blockLeavePrompts,
+          blockNotificationPrompts,
+          ...(isGoogleAccounts ? [] : [hideGoogleOneTap]),
+        ],
+        document,
+        hub,
+      ),
+    );
+
+    // Early (document_start): stylesheets, redirect unwrapping, clean copy.
+    hub.whileEnabled(hideChatWidgets, () => injectStyle(chatWidgetsCss, hideChatWidgets.id));
+    if (!isGoogleAccounts) {
       hub.whileEnabled(hideGoogleOneTap, () => injectStyle(oneTapCss, hideGoogleOneTap.id));
     }
-
-    ctx.onInvalidated(shareSwitchWithPage(blockNotificationPrompts, document, hub));
     hub.whileEnabled(blockNotificationPrompts, () =>
       injectStyle(softPromptsCss, blockNotificationPrompts.id),
     );
-
-    ctx.onInvalidated(shareSwitchWithPage(blockLeavePrompts, document, hub));
-
-    ctx.onInvalidated(shareSwitchWithPage(allowCopyPaste, document, hub));
     hub.whileEnabled(allowCopyPaste, () => injectStyle(selectableCss, allowCopyPaste.id));
 
-    ctx.onInvalidated(shareSwitchWithPage(copyCleanLinks, document, hub));
-    hub.whileEnabled(copyCleanLinks, () => startCleaningCopiedLinks());
-
+    // Order matters: unwrap redirect links BEFORE cleaning tracking parameters on right-click so a
+    // wrapped link like google.com/url?q=https://example.com/?utm_source=x is unwrapped AND cleaned.
     hub.whileEnabled(skipLinkRedirects, () => startSkippingRedirects());
+    hub.whileEnabled(copyCleanLinks, () => startCleaningCopiedLinks());
 
     // After DOM parsing: newsletter popup detection and dark patterns.
     const startDomFeatures = () => {

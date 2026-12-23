@@ -60,7 +60,8 @@ src/
   lib/main-world.ts   # mainWorldSwitch(): a feature's switch inside the page's own JS world
   lib/page-switch.ts  # shareSwitchWithPage(): isolated world side of that
   lib/rulesets.ts     # Rule/Ruleset types, syncRulesets() / syncPausedSites() (background)
-  lib/youtube.ts      # watchPageVideoId(), videoLookups(), watchWatchPage(), setBounded()
+  lib/youtube.ts      # watchPageVideoId(), videoLookups(), createWatchPageHub(), watchWatchPage(), setBounded()
+  lib/background-fetch.ts # allowlisted SW fetch fallback + timeout helper for external JSON APIs
   assets/global.css   # Tailwind entry for extension pages
 e2e/                  # Playwright tests; e2e/fixtures/ = offline models of real sites
 scripts/              # repo tooling (guard run before every push)

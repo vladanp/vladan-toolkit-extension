@@ -22,6 +22,13 @@ test('popup shows every feature switch, grouped by site, and the version', async
   await expect(qualitySelect).toBeEnabled();
   await qualitySwitch.uncheck();
   await expect(qualitySelect).toBeDisabled();
+
+  // Popup search narrows features live and clears cleanly.
+  const search = page.getByRole('searchbox', { name: 'Filter features' });
+  await search.fill('SponsorBlock');
+  await expect(page.getByRole('switch')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page.getByRole('switch')).toHaveCount(features.length);
 });
 
 test('popup puts the active tab site group first', async ({ context, page, extensionId }) => {
@@ -51,11 +58,18 @@ test('settings page shares state, filters features, manages paused sites and res
   await expect(outroBox).toBeChecked();
   await expect(page.getByText('Uses SponsorBlock')).toBeVisible();
 
-  // Filter narrows the feature list.
+  // Filter narrows the feature list; group tabs scope to a single section.
   const filter = page.getByRole('searchbox', { name: 'Filter features' });
   await filter.fill('SponsorBlock');
   await expect(page.getByRole('switch')).toHaveCount(1);
   await filter.fill('');
+  await expect(page.getByRole('switch')).toHaveCount(features.length);
+
+  await page.getByRole('tab', { name: 'Reddit' }).click();
+  await expect(page.getByRole('switch')).toHaveCount(
+    features.filter((feature) => feature.group === 'Reddit').length,
+  );
+  await page.getByRole('tab', { name: 'All', exact: true }).click();
   await expect(page.getByRole('switch')).toHaveCount(features.length);
 
   // Paused sites manager adds and removes sites.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buyAction,
   clockNumbers,
   countsDown,
   isScarcityMessage,
@@ -47,6 +48,19 @@ describe('realTimerHost', () => {
     expect(realTimerHost.test('www.ticketmaster.com')).toBe(true);
     expect(realTimerHost.test('www.stubhub.co.uk')).toBe(true);
     expect(realTimerHost.test('shop.example.com')).toBe(false);
+  });
+});
+
+describe('buyAction', () => {
+  it.each([
+    'Add to cart',
+    'Buy now',
+    'In den Warenkorb',
+    'Ajouter au panier',
+    'Añadir al carrito',
+    'Aggiungi al carrello',
+  ])('detects localized shop button "%s"', (label) => {
+    expect(buyAction.test(label)).toBe(true);
   });
 });
 

@@ -51,10 +51,12 @@ describe('videoLookups', () => {
 });
 
 describe('watchPageVideoId', () => {
-  it('reads the id of watch pages only', () => {
+  it('reads the id of watch and live VOD pages only', () => {
     expect(watchPageVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1')).toBe('dQw4w9WgXcQ');
+    expect(watchPageVideoId('https://www.youtube.com/live/dQw4w9WgXcQ?si=abc')).toBe('dQw4w9WgXcQ');
     expect(watchPageVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBeUndefined();
     expect(watchPageVideoId('https://www.youtube.com/watch?v=short')).toBeUndefined();
+    expect(watchPageVideoId('https://www.youtube.com/live/short')).toBeUndefined();
     expect(watchPageVideoId('not a url')).toBeUndefined();
   });
 });

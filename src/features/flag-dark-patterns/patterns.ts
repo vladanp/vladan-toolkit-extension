@@ -35,9 +35,9 @@ export const realTimerHost =
 export const urgencyWords =
   /\b(?:ends?|ending|hurry|offers?|sale|deals?|expires?|expiring|limited|discount|save|order\s+within|last\s+chance|flash|reserved|checkout|don['’]?t\s+miss)\b|\d{1,2}\s?%\s*off\b/i;
 
-/** Buttons and links that only shops and booking sites have. */
+/** Buttons and links that only shops and booking sites have (English + major European languages). */
 export const buyAction =
-  /\b(?:add\s+to\s+(?:cart|bag|basket|trolley)|buy\s+(?:it\s+)?now|book\s+now|reserve|see\s+availability|check\s+availability|checkout|pre-?order)\b/i;
+  /\b(?:add\s+to\s+(?:cart|bag|basket|trolley)|buy\s+(?:it\s+)?now|book\s+now|reserve|see\s+availability|check\s+availability|checkout|pre-?order|in\s+den\s+warenkorb|jetzt\s+kaufen|zur\s+kasse|ajouter\s+au\s+panier|acheter\s+maintenant|a[nñ]adir\s+al\s+carrito|comprar\s+ahora|aggiungi\s+al\s+carrello|acquista\s+ora)\b/iu;
 
 /** schema.org types (in JSON-LD) of pages selling something. */
 export const productSchema =

@@ -11,6 +11,11 @@
     <p id="url-text">https://example.com/article?id=9&amp;utm_source=chatgpt.com&amp;fbclid=xyz#sec</p>
     <p id="prose-text">Read https://example.com/article?utm_source=news for details</p>
     <a id="tracked-link" href="https://youtu.be/dQw4w9WgXcQ?si=share99&amp;t=12">Video</a>
+    <a
+      id="wrapped-tracked-link"
+      href="https://www.google.com/url?q=https%3A%2F%2Fexample.com%2Fpost%3Futm_source%3Dsearch%26id%3D42"
+      >Wrapped</a
+    >
     <script>
       document.getElementById('share-btn').addEventListener('click', () => {
         navigator.clipboard.writeText('https://open.spotify.com/track/abc?si=tracker123');

@@ -3,12 +3,23 @@
  * ("Shorts" is a product name YouTube doesn't translate). Grouped by where they appear.
  */
 
-/* Left menu (full + collapsed) */
-ytd-guide-entry-renderer:has(a[title="Shorts"]),
+/* Left menu (full + collapsed: YouTube places aria-label/href on the inner <a> in newer builds) */
+ytd-guide-entry-renderer:has(a[title="Shorts"], a[aria-label="Shorts"], a[href="/shorts/"]),
 ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+ytd-mini-guide-entry-renderer:has(a[aria-label="Shorts"], a[title="Shorts"], a[href="/shorts/"]),
 /* Home + subscriptions: the Shorts shelf and individual Shorts tiles */
-ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+ytd-rich-section-renderer:has(
+  ytd-rich-shelf-renderer[is-shorts],
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2,
+  ytm-shorts-lockup-view-model-v3
+),
 ytd-rich-shelf-renderer[is-shorts],
+ytd-rich-shelf-renderer:has(
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2,
+  ytm-shorts-lockup-view-model-v3
+),
 ytd-rich-item-renderer:has(a[href^="/shorts/"]),
 /* Search + watch page: Shorts shelves and individual Shorts results */
 grid-shelf-view-model:has(

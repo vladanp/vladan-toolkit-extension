@@ -41,6 +41,11 @@ interface ClockState {
   ignored: boolean;
 }
 
+interface NavigationTarget {
+  addEventListener(type: 'currententrychange', listener: () => void): void;
+  removeEventListener(type: 'currententrychange', listener: () => void): void;
+}
+
 /** Whether the page sells something: product/offer metadata, or buy/book buttons. */
 export function looksLikeShop(doc: Document): boolean {
   if (
@@ -77,7 +82,7 @@ export function startFlagging(doc: Document = document): () => void {
   if (realTimerHost.test(doc.location?.hostname ?? '')) return () => {};
   const removeStyle = injectStyle(css, owner, doc);
   const clocks = new WeakMap<Element, ClockState>();
-  const win = doc.defaultView;
+  const win = doc.defaultView as (Window & { navigation?: NavigationTarget }) | null;
 
   let active = false;
   let stopped = false;
@@ -197,6 +202,7 @@ export function startFlagging(doc: Document = document): () => void {
     headObserver.disconnect();
     win?.removeEventListener('popstate', scheduleShopCheck);
     win?.removeEventListener('hashchange', scheduleShopCheck);
+    win?.navigation?.removeEventListener('currententrychange', scheduleShopCheck);
     observer.observe(doc.body, { subtree: true, childList: true, characterData: true });
     scanTree(doc.body);
   };
@@ -227,6 +233,7 @@ export function startFlagging(doc: Document = document): () => void {
     if (doc.head) headObserver.observe(doc.head, { childList: true, subtree: true });
     win?.addEventListener('popstate', scheduleShopCheck);
     win?.addEventListener('hashchange', scheduleShopCheck);
+    win?.navigation?.addEventListener('currententrychange', scheduleShopCheck);
   };
   if (doc.body) start();
   else doc.addEventListener('DOMContentLoaded', start, { once: true });
@@ -238,6 +245,7 @@ export function startFlagging(doc: Document = document): () => void {
     clearTimeout(shopTimer);
     win?.removeEventListener('popstate', scheduleShopCheck);
     win?.removeEventListener('hashchange', scheduleShopCheck);
+    win?.navigation?.removeEventListener('currententrychange', scheduleShopCheck);
     doc.removeEventListener('DOMContentLoaded', start);
     for (const el of doc.querySelectorAll(`[${attribute}]`)) {
       el.removeAttribute(attribute);

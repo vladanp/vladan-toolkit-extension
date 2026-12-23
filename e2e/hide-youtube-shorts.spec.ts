@@ -6,6 +6,7 @@ const youtubePage = path.join(import.meta.dirname, 'fixtures', 'youtube.html');
 const shorts = [
   '#guide-shorts',
   '#mini-guide-shorts',
+  '#mini-guide-shorts-nested',
   '#home-shorts-shelf',
   '#home-short',
   '#search-shorts-shelf',

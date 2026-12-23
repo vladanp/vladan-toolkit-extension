@@ -15,30 +15,46 @@ import { originalAudioAttribute } from '@/features/youtube-original-language/pag
 import { startShowingOriginalTitles } from '@/features/youtube-original-language/title';
 import { createFeatureHub, readChoice, readMultiChoice } from '@/lib/feature-hub';
 import { injectStyle } from '@/lib/style';
+import { createWatchPageHub } from '@/lib/youtube';
 
 const shortsPath = /^\/shorts\/([\w-]{11})(?:\/|$)/;
 
-// Isolated world content script for all YouTube features, sharing one storage subscription.
+interface NavigationTarget {
+  addEventListener(type: 'currententrychange', listener: () => void): void;
+  removeEventListener(type: 'currententrychange', listener: () => void): void;
+}
+
+// Isolated world content script for all YouTube features, sharing one storage subscription and one watch hub.
 export default defineContentScript({
   matches: ['*://www.youtube.com/*'],
   runAt: 'document_start',
   main(ctx) {
     const hub = createFeatureHub();
-    ctx.onInvalidated(() => hub.stop());
+    const watchHub = createWatchPageHub(document);
+    ctx.onInvalidated(() => {
+      hub.stop();
+      watchHub.stop();
+    });
 
     const html = document.documentElement;
+    const nav = (window as Window & { navigation?: NavigationTarget }).navigation;
+
     hub.whileEnabled(hideYoutubeShorts, () => {
       const removeCss = injectStyle(hideShortsCss, hideYoutubeShorts.id);
       const redirectIfShorts = () => {
         const match = shortsPath.exec(location.pathname);
         if (match) location.replace(`/watch?v=${match[1]}`);
       };
+      window.addEventListener('yt-navigate-start', redirectIfShorts);
       window.addEventListener('yt-navigate-finish', redirectIfShorts);
       window.addEventListener('popstate', redirectIfShorts);
+      nav?.addEventListener('currententrychange', redirectIfShorts);
       redirectIfShorts();
       return () => {
+        window.removeEventListener('yt-navigate-start', redirectIfShorts);
         window.removeEventListener('yt-navigate-finish', redirectIfShorts);
         window.removeEventListener('popstate', redirectIfShorts);
+        nav?.removeEventListener('currententrychange', redirectIfShorts);
         removeCss();
       };
     });
@@ -74,7 +90,7 @@ export default defineContentScript({
 
     hub.whileEnabled(youtubeOriginalLanguage, () => {
       html.setAttribute(originalAudioAttribute, '');
-      const stopTitles = startShowingOriginalTitles();
+      const stopTitles = startShowingOriginalTitles(document, watchHub);
       return () => {
         html.removeAttribute(originalAudioAttribute);
         stopTitles();
@@ -83,16 +99,18 @@ export default defineContentScript({
 
     hub.whileEnabled(skipYoutubeSponsors, () => {
       let categories: Category[] = [];
+      let skipper: ReturnType<typeof startSkipping> | undefined;
       const unsub = hub.subscribe((snapshot) => {
         categories = readMultiChoice(snapshot, skipYoutubeSponsors).filter(isCategory);
+        skipper?.refresh();
       });
-      const stopSkipping = startSkipping(() => categories);
+      skipper = startSkipping(() => categories, { doc: document, watchHub });
       return () => {
         unsub();
-        stopSkipping();
+        skipper?.stop();
       };
     });
 
-    hub.whileEnabled(showYoutubeDislikes, () => startShowingDislikes());
+    hub.whileEnabled(showYoutubeDislikes, () => startShowingDislikes(document, watchHub));
   },
 });
