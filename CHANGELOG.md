@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.5.1...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* fix sponsor skipping, harden features, optimize connections and refresh UI ([978dcf9](https://github.com/vladanp/vladan-toolkit-extension/commit/978dcf9a0c58e17e2541048424334eb82bff2282))
+
+
+### Bug Fixes
+
+* **deps:** update @duckduckgo/autoconsent and @biomejs/biome ([a7d23f1](https://github.com/vladanp/vladan-toolkit-extension/commit/a7d23f1e23564ffbfafa37b735e12b0985c6a361))
+
 ## [0.5.1](https://github.com/vladanp/vladan-toolkit-extension/compare/v0.5.0...v0.5.1) (2026-12-19)
 
 
